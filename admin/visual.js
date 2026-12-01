@@ -84,7 +84,16 @@ function recordLabel(value){return value.title||value.name||'새 항목';}
 function renderItems(){const key=collection(),list=$('item-list');list.replaceChildren();$('add-item').hidden=!key||page==='people';$('content-heading').textContent=({people:'구성원',publications:'논문',news:'게시물',research:'연구 주제'})[key]||'페이지 내용';if(!key){const b=node('button','기본 정보 수정','list-item');b.addEventListener('click',()=>select({path:page==='join'?'/join':'/hero',type:'record',label:page==='join'?'모집 안내':'홈 첫 화면'}));list.append(b);const global=node('button','연구실 정보 · 연락처','list-item');global.addEventListener('click',()=>select({path:'/site',type:'record',label:'연구실 기본 정보'}));list.append(global);if(page==='index'){const a=node('button','상단 모집 안내문','list-item');a.addEventListener('click',()=>select({path:'/announcement',type:'record',label:'상단 안내문'}));list.append(a);}return;}
  let entries=data[key].map((item,index)=>({item,index}));if(key==='people')entries=entries.filter(({item})=>page==='people'?/principal investigator|^pi$|교수/i.test(item.role||''):!/principal investigator|^pi$|교수/i.test(item.role||''));if(key==='news')entries=entries.filter(({item})=>isActivities()?item.category==='Activities':item.category!=='Activities').sort((a,b)=>b.item.date.localeCompare(a.item.date));if(key==='publications')entries.sort((a,b)=>b.item.year-a.item.year);
  for(const {item,index} of entries){const b=node('button',undefined,'list-item');b.append(node('span',recordLabel(item),'item-name'),node('small',[item.date||item.year||item.role||'',item.category||''].filter(Boolean).join(' · '),'item-meta'));b.addEventListener('click',()=>{if(key==='news'){page='post-'+item.id;renderPages();renderFrame();}select({path:`/${key}/${index}`,type:'record',label:recordLabel(item)});});list.append(b);if(key==='research')for(const [j,topic] of (item.topics||[]).entries()){const sub=node('button','↳ '+topic.title,'list-item sub-item');sub.addEventListener('click',()=>select({path:`/research/${index}/topics/${j}`,type:'record',label:topic.title}));list.append(sub);}}
- if(key==='publications'){const b=node('button','+ 심사 중 논문 추가','list-item');b.addEventListener('click',()=>addRecord('underReview'));list.append(b);for(const [i,item] of (data.underReview||[]).entries()){const b=node('button','심사 중 · '+item.title,'list-item sub-item');b.addEventListener('click',()=>select({path:`/underReview/${i}`,type:'record',label:'심사 중 논문'}));list.append(b);}}
+ if(key==='publications'){
+  const add=node('button','+ 원고 추가','list-item');
+  add.addEventListener('click',()=>addRecord('underReview'));list.append(add);
+  for(const [i,item] of (data.underReview||[]).entries()){
+   const status=item.status==='in-preparation'?'준비 중':'심사 중';
+   const button=node('button',status+' · '+item.title,'list-item sub-item');
+   button.addEventListener('click',()=>select({path:`/underReview/${i}`,type:'record',label:'원고 편집'}));
+   list.append(button);
+  }
+ }
  if(key==='research'){const b=node('button','+ 세부 연구 주제 추가','list-item');b.addEventListener('click',()=>{const area=selection?.path?.match(/^\/research\/(\d+)/)?.[1]||'0';addRecord('topic',Number(area));});list.append(b);}}
 function renderAll(options={}){if(!data)return;renderPages();renderItems();renderFrame(options.fragment);if(!options.preserveInspector){if(selection)select(selection);else select(null);}controls();}
 function frameHTML(){

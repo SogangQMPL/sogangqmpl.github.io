@@ -367,12 +367,26 @@ function studentsPage(data,page,edit) {
  return `<main id="main" tabindex="-1" class="container page-layout interior">${pageIntro('Students','')}${memberNavigation('students')}<section class="students-list"${edit.collection('/people','학생')}>${members.map(p=>personCard(p,false,edit)).join('')}</section></main>`;
 }
 function publicationsPage(data,page,edit) {
- const underReview=data.underReview?.length?`<section class="under-review" aria-labelledby="under-review-heading"${edit.collection('/underReview','심사 중 논문')}><h2 id="under-review-heading">Under review</h2>${data.underReview.map(p=>{const path=edit.path('underReview',p);return `<article class="under-review-entry" data-manuscript-id="${e(p.id)}"${edit.item(path,'심사 중 논문')}><div class="pub-content"><h3${edit(path+'/title','publication-title','원고 제목',{segmentsPath:path+'/titleSegments',urlPath:path+'/url'})}>${safeURL(p.url)?external(p.url,publicationTitle(p)):publicationTitle(p)}</h3><p class="authors"${edit(path+'/authors','multiline','원고 저자',{labAuthorsPath:path+'/labAuthors'})}>${publicationAuthors(p)}</p></div></article>`;}).join('')}</section>`:'';
+ const manuscriptSections=[
+  ['under-review','Under review','심사 중 원고'],
+  ['in-preparation','In preparation','준비 중 원고'],
+ ].map(([status,heading,label])=>{
+  const papers=(data.underReview||[]).filter(p=>(p.status??'under-review')===status);
+  if(!papers.length)return '';
+  const entries=papers.map(p=>{
+   const path=edit.path('underReview',p);
+   const title=publicationTitle(p);
+   return `<article class="under-review-entry" data-manuscript-id="${e(p.id)}"${edit.item(path,label)}>
+    <div class="pub-content"><h3${edit(path+'/title','publication-title','원고 제목',{segmentsPath:path+'/titleSegments',urlPath:path+'/url'})}>${safeURL(p.url)?external(p.url,title):title}</h3>
+    <p class="authors"${edit(path+'/authors','multiline','원고 저자',{labAuthorsPath:path+'/labAuthors'})}>${publicationAuthors(p)}</p></div></article>`;
+  }).join('');
+  return `<section id="${status}" class="under-review" aria-labelledby="${status}-heading"${edit.collection('/underReview',label)}><h2 id="${status}-heading">${heading}</h2>${entries}</section>`;
+ }).join('');
  const pubs=sortedPublications(data), periods=data.publicationYearGroups||[], years=[...new Set(pubs.map(p=>publicationYearGroup(p.year,periods)))];
  const groups=new Map(years.map(year=>[year,[]]));
  pubs.forEach(paper=>groups.get(publicationYearGroup(paper.year,periods)).push(paper));
  const groupedPubs=[...groups].map(([year,papers])=>`<section class="publication-year-group" data-publication-year="${e(year)}" aria-labelledby="publication-year-${e(year)}"><h2 class="publication-year-title" id="publication-year-${e(year)}">${e(publicationYearLabel(year))}</h2>${papers.map((paper,index)=>pubEntry(paper,papers.length-index,false,edit)).join('')}</section>`).join('');
- return `<main id="main" tabindex="-1" class="container page-layout interior">${pageIntro('Publications','')}${underReview}<section class="archive">
+ return `<main id="main" tabindex="-1" class="container page-layout interior">${pageIntro('Publications','')}${manuscriptSections}<section class="archive">
   <div class="publication-filter-controls">
    <details class="publication-filters">
     <summary><span>Search published papers</span><span class="filter-toggle-icon" aria-hidden="true"></span><span id="publication-filter-state" class="filter-state" hidden><span id="publication-filter-query"></span><span id="publication-filter-count"></span></span></summary>

@@ -127,7 +127,7 @@ export function renderInspector({root, data, selection, onChange, stageImage, on
     return {wrapper, label};
   }
   function basicField(spec, target) {
-    const value = getAt(data, spec.path), {wrapper, label} = fieldWrapper(spec, target);
+    const value = getAt(data, spec.path) ?? spec.defaultValue, {wrapper, label} = fieldWrapper(spec, target);
     const isOptions = Array.isArray(spec.options), multiline = ['multiline', 'list'].includes(spec.type);
     const input = element(doc, isOptions ? 'select' : multiline ? 'textarea' : 'input');
     const id = 'visual-field-' + Math.random().toString(36).slice(2); input.id = id; label.htmlFor = id;
@@ -613,6 +613,7 @@ export function renderInspector({root, data, selection, onChange, stageImage, on
     } else if (parts[0] === 'people') {
       add('name', '이름'); add('role', '직위 · 과정', 'text', {options: [{value:'Principal Investigator',label:'교수'},{value:'PhD student',label:'박사과정'},{value:'Master’s student',label:'석사과정'},{value:'Undergraduate researcher',label:'학부연구생'},{value:'Postdoctoral researcher',label:'박사후연구원'},{value:'Alumni',label:'졸업생'}]}); add('email', '이메일', 'email'); add('description', '소개 · 경력 · 학력', 'multiline'); image('image', '인물 사진'); add('url', '개인 홈페이지 (선택)', 'url');
     } else if (['publications', 'underReview'].includes(parts[0])) {
+      if (parts[0] === 'underReview') add('status', '원고 상태', 'text', {defaultValue:'under-review', options:[{value:'under-review', label:'심사 중 · Under review'}, {value:'in-preparation', label:'준비 중 · In preparation'}]});
       add('title', '논문 제목', 'publication-title', {segmentsPath:base+'/titleSegments'}); add('authors', '저자', 'multiline', {hint:'원고 순서대로 입력하세요. 공동 기여 †, 교신저자 *는 이름 뒤에 붙입니다.'}); add('labAuthors', '강조할 연구실 저자', 'list', {hint:'저자 목록과 같은 이름을 한 줄에 한 명씩 입력하세요. †와 *는 제외합니다.'});
       if (parts[0] === 'publications') { add('journal', '학술지 · 권 · 페이지'); add('year', '연도', 'number', {min:1900,max:2100}); add('doi', 'DOI (선택)'); image('image', '논문 대표 그림'); add('featured', '홈 대표 논문에 표시', 'boolean'); }
       add('url', '논문 · 원고 링크 (선택)', 'url');

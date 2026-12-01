@@ -654,6 +654,27 @@
       "authorAliases": {
         "Dianne Lee": "person-6"
       }
+    },
+    {
+      "id": "in-preparation-layer-selective-exciton-polarons",
+      "status": "in-preparation",
+      "title": "Layer-Selective Interlayer Exciton-Polarons in a 2H-MoS₂ bilayer",
+      "titleSegments": [
+        { "text": "Layer-Selective Interlayer Exciton-Polarons in a " },
+        { "text": "2H", "italic": true },
+        { "text": "-MoS₂ bilayer" }
+      ],
+      "authors": "Seongwon Gim, Dianne Lee, Hyunjun Jo, Yongju Jeong, Kenji Watanabe, Takashi Taniguchi, and Hyeonjun Baek*",
+      "labAuthors": [
+        "Seongwon Gim",
+        "Dianne Lee",
+        "Hyunjun Jo",
+        "Yongju Jeong",
+        "Hyeonjun Baek"
+      ],
+      "authorAliases": {
+        "Dianne Lee": "person-6"
+      }
     }
   ],
   "publications": [

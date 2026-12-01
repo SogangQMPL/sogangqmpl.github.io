@@ -21,6 +21,7 @@ for(const key of ['research','publications','news','people',...(data.underReview
   if(item.url) assert(safeURL(item.url),`Unsafe URL: ${item.id}`);
   for(const field of ['image','icon'])if(item[field]){assert(safeURL(item[field]),`Unsafe ${field}: ${item.id}`);if(item[field].startsWith('assets/'))await access(path.join(root,item[field]));}
   if(key==='underReview'){
+   assert(item.status===undefined||['under-review','in-preparation'].includes(item.status),`Unknown manuscript status: ${item.id}`);
    assert(typeof item.authors==='string'&&item.authors.trim(),`Missing manuscript authors: ${item.id}`);
    if(item.labAuthors!==undefined)assert(Array.isArray(item.labAuthors)&&item.labAuthors.every(name=>typeof name==='string'&&name.trim()),`Invalid manuscript lab authors: ${item.id}`);
    for(const [name,personId] of Object.entries(item.authorAliases||{}))assert(item.authors.includes(name)&&data.people.some(person=>person.id===personId),`Invalid manuscript author alias: ${item.id}`);
