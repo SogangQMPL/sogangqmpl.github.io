@@ -3,11 +3,12 @@
   const STORAGE_KEY = 'qmp-site-draft';
   const $ = (id) => document.getElementById(id);
   const clone = (value) => JSON.parse(JSON.stringify(value));
+  const manuscriptStatuses = new Map([['under-review', '심사 중 · Under review'], ['in-preparation', '준비 중 · In preparation']]);
   const sections = [
     { key: 'basic', label: '기본 정보', help: '홈 상단 공지와 연구실 기본 정보, 모집 안내를 관리합니다.' },
     { key: 'news', label: '소식 · Activities', help: 'Conferences는 행사당 한 글에 발표자·참석자·사진을 모으고, 개인 수상은 Awards에 별도로 올립니다. Activities 분류는 활동 페이지에 표시됩니다.' },
     { key: 'publications', label: '논문', help: '공개 화면은 최신 연도순입니다. 위로·아래로는 같은 연도 안의 순서를 바꿉니다. 대표 논문은 최신순 최대 3편을 홈에 표시합니다.' },
-    { key: 'underReview', label: '심사 중 논문', help: 'Publications 검색창 위의 Under review에 표시됩니다. 제목·저자·연구실 저자 강조를 관리하며 게재 연도나 학술지 정보는 필요하지 않습니다.' },
+    { key: 'underReview', label: '준비 · 심사 중 원고', help: '원고 상태를 선택하면 Publications 검색창 위의 해당 섹션에 표시됩니다.' },
     { key: 'people', label: '구성원', help: '연구실 구성원 정보를 관리합니다. 공개할 수 있는 정보만 입력해 주세요.' },
     { key: 'research', label: '연구 분야', help: '3개 연구 주제 아래의 하위 주제와 관련 논문을 관리합니다. 순서대로 공개 화면에 표시됩니다.' }
   ];
@@ -23,7 +24,7 @@
     join: [ ['title', '모집 제목', 'text', true], ['description', '모집 안내', 'textarea', true], ['office', '교수실'], ['laboratory', '실험실'] ],
     news: [ ['date', '날짜', 'text', false, '예: 2026-10-15 또는 2026-10'], ['category', '분류', 'category'], ['title', '게시물 제목', 'text', true, 'Awards는 제목 뒤에 수상자 이름을 붙이고, Conferences는 행사명 뒤에 Poster/Oral Presentation 등 확인된 발표 형식을 붙입니다. 개인 이름과 발표 내용·참석자는 본문에 적어 주세요.'], ['excerpt', '목록 소개 (선택)', 'textarea', true, '비워 두면 본문 앞부분을 최대 두 문단 표시합니다. Awards는 문장으로 쓰고 **이름**, **상 이름**을 강조하세요. 줄바꿈과 빈 줄로 내용을 나눌 수 있습니다.'], ['body', '이전 본문 (보관)', 'textarea', true, '본문 블록이 없는 이전 게시물에서 사용합니다. 새 게시물의 본문과 사진은 아래 게시물 내용에서 입력하세요.'], ['url', 'Wix 원문 · 출처 주소', 'url', true, '이 주소는 원문 기록용입니다. 방문자는 이 홈페이지 안의 게시물에서 내용을 읽습니다.'], ['image', '목록 대표 사진 주소', 'image', true, 'assets/posts/파일명.jpg 또는 https:// 이미지 주소. 본문 사진은 아래 사진 블록에서 관리합니다.'], ['imageAlt', '대표 사진 설명', 'text', true, '사진에 담긴 활동이나 연구 내용을 짧게 설명해 주세요.'] ],
     publications: [ ['title', '논문 제목', 'text', true], ['authors', '저자', 'textarea', true, '저자 순서대로 쉼표로 구분하세요. 교수님·연구실 구성원은 풀네임으로 작성합니다. 원문에서 확인한 공동 기여 저자는 †, 교신저자는 *를 이름 뒤에 붙이세요. 예: Seongwon Gim†, Hyeonjun Baek*.'], ['labAuthors', '연구실 저자 (굵게·밑줄)', 'ids', true, '이 논문의 교수님·연구실 구성원 이름을 저자 목록과 같은 풀네임으로 쉼표로 구분하세요. 예: Seongwon Gim, Hyeonjun Baek. 공동 기여·교신저자 기호 †와 *는 제외합니다. 이니셜이 같은 외부 연구자는 이름을 임의로 바꾸지 마세요.'], ['journal', '학술지 · 권 · 페이지', 'text', true], ['year', '출판 연도', 'number'], ['doi', 'DOI', 'text', false, '예: 10.1038/… (없으면 비워 두세요)'], ['url', '논문 링크', 'url', true], ['image', '논문 대표 그림', 'image', true, '예: assets/publications/pub-01.jpg. 해당 논문의 visual abstract 또는 구조 그림을 사용합니다.'], ['imageAlt', '그림 설명', 'text', true], ['imageLabel', '그림 이름', 'text', false, '확대창과 출처 기록에 사용하는 이름입니다. 예: Graphical abstract, Figure 1. 목록의 그림 아래에는 표시하지 않습니다.'], ['imageSource', '그림 출처 페이지', 'url', true, '출판사의 해당 논문 또는 그림 페이지 https:// 주소를 입력합니다.'], ['featured', '홈 화면의 대표 논문에 표시', 'checkbox', true] ],
-    underReview: [ ['title', '논문 제목', 'text', true], ['authors', '저자', 'textarea', true, '원고에 표기한 이름과 순서를 쉼표로 구분해 입력하세요. 공동 기여는 †, 교신저자는 *를 이름 뒤에 붙이세요. 원고에 확인된 표시만 입력합니다.'], ['labAuthors', '연구실 저자 (굵게·밑줄)', 'ids', true, '저자 목록과 같은 이름으로 입력하세요. 예: Yongju Jeong, Dianne Lee, Hyeonjun Baek. †와 *는 제외합니다. Dianne Lee는 이지현 학생의 원고 표기 이름입니다.'], ['url', '원고 링크 (선택)', 'url', true, '공개 원고나 preprint가 있을 때만 https:// 주소를 입력하세요. 링크가 없으면 비워 둡니다.'] ],
+    underReview: [ ['status', '원고 상태', 'manuscriptStatus'], ['title', '논문 제목', 'text', true], ['authors', '저자', 'textarea', true, '원고에 표기한 이름과 순서를 쉼표로 구분해 입력하세요. 공동 기여는 †, 교신저자는 *를 이름 뒤에 붙이세요. 원고에 확인된 표시만 입력합니다.'], ['labAuthors', '연구실 저자 (굵게·밑줄)', 'ids', true, '저자 목록과 같은 이름으로 입력하세요. 예: Yongju Jeong, Dianne Lee, Hyeonjun Baek. †와 *는 제외합니다. Dianne Lee는 이지현 학생의 원고 표기 이름입니다.'], ['url', '원고 링크 (선택)', 'url', true, '공개 원고나 preprint가 있을 때만 https:// 주소를 입력하세요. 링크가 없으면 비워 둡니다.'] ],
     people: [ ['name', '이름'], ['role', '직위 · 과정', 'role', false, '교수님 분류는 Principal Investigator 값으로 연결됩니다. 기존의 다른 역할도 보존됩니다.'], ['description', '소개', 'textarea', true], ['email', '이메일', 'email'], ['image', '사진 주소', 'image', true, 'assets/파일명.jpg 또는 https:// 이미지 주소. 실제 파일 업로드는 GitHub에서 별도로 해주세요.'], ['url', '개인 홈페이지 링크', 'url', true] ],
     research: [ ['title', '연구 분야명', 'text', true], ['icon', '분야 아이콘', 'image', true, '분야 제목에 표시합니다. 예: assets/research/area-quantum.svg'], ['kicker', '작은 제목'], ['summary', '짧은 소개', 'textarea', true], ['description', '자세한 소개', 'textarea', true], ['image', '분야 개념도 (Research map)', 'image', true, '하단 Research map을 펼쳤을 때 표시하는 분야 그림입니다. assets/파일명.svg 또는 https:// 이미지 주소를 입력하세요.'], ['imageAlt', '그림 설명', 'text', true, '그림이 보이지 않을 때 읽을 수 있는 설명입니다.'], ['paperIds', '원본 분야별 논문 ID (보관)', 'ids', true, '원본 분야 연결 기록입니다. 공개 화면의 논문 목록은 아래 각 하위 주제의 관련 논문 ID에서 관리하세요.'] ],
     topic: [ ['title', '하위 주제명', 'text', true], ['summary', '짧은 소개', 'textarea', true, '기본 화면에 표시하는 한 문장입니다. 연구 목표와 방법만 간결하게 입력하세요.'], ['focus', '연구 초점', 'ids', true, '세부 주제의 설명 위에 표시할 연구 항목을 쉼표로 구분하세요. Single-photon sources·SPDC 등 기존 10개 항목을 유지하고 일반적인 방법론 키워드는 줄여 주세요.'], ['schematic', '기본 schematic', 'image', true, '세부 주제에서 항상 보이는 도식입니다. 예: assets/research/topic-moire.svg'], ['schematicAlt', 'Schematic 설명', 'text', true, '그림의 물리적 개념을 짧게 설명해 주세요.'], ['description', '상세 설명', 'textarea', true, '연구 상세 내용을 펼쳤을 때 표시합니다.'], ['image', '원본 자료 그림', 'image', true, '상세 그림 목록이 없는 이전 형식에서 사용합니다. 아래 목록을 모두 지우면 상세 그림을 표시하지 않습니다. 여러 그림은 아래 목록에서 관리하세요.'], ['imageAlt', '그림 설명', 'text', true], ['paperIds', '관련 논문 ID', 'ids', true, '이 세부 주제의 Related papers에 표시합니다. 예: pub-02, pub-03. 관련 게재 논문이 없으면 비워 두세요.'], ['status', '연구 상태', 'text', false, '진행 중은 Research direction, 관련 논문이 있으면 Published research를 사용하세요. 기존 값을 확인하고 수정하세요.'], ['source', '원문 출처', 'url', true] ]
@@ -74,8 +75,9 @@
       if (paper.labAuthors !== undefined && (!Array.isArray(paper.labAuthors) || paper.labAuthors.some((name) => typeof name !== 'string'))) throw new Error('연구실 저자는 이름을 담은 목록이어야 합니다.');
     });
     value.underReview.forEach((paper) => {
-      if (paper.authors !== undefined && typeof paper.authors !== 'string') throw new Error('심사 중 논문의 저자는 쉼표로 구분한 글자로 입력해야 합니다.');
-      if (paper.authorAliases !== undefined && (!paper.authorAliases || typeof paper.authorAliases !== 'object' || Array.isArray(paper.authorAliases) || Object.values(paper.authorAliases).some((alias) => typeof alias !== 'string'))) throw new Error('심사 중 논문의 저자 별칭은 이름과 식별자를 연결한 객체여야 합니다.');
+      if (paper.status !== undefined && !manuscriptStatuses.has(paper.status)) throw new Error('원고 상태를 확인하세요.');
+      if (paper.authors !== undefined && typeof paper.authors !== 'string') throw new Error('원고 저자는 쉼표로 구분한 글자로 입력해야 합니다.');
+      if (paper.authorAliases !== undefined && (!paper.authorAliases || typeof paper.authorAliases !== 'object' || Array.isArray(paper.authorAliases) || Object.values(paper.authorAliases).some((alias) => typeof alias !== 'string'))) throw new Error('원고 저자 별칭은 이름과 식별자를 연결한 객체여야 합니다.');
     });
     function researchImageShape(images) {
       if (!Array.isArray(images) || images.some((image) => !image || typeof image !== 'object' || Array.isArray(image))) throw new Error('상세 그림은 그림 항목을 담은 목록이어야 합니다.');
@@ -131,7 +133,7 @@
     const [key, label, kind = 'text', wide = false, hint] = definition;
     const field = node('div', undefined, 'field' + (wide ? ' wide' : ''));
     const id = 'field-' + (++inputSequence);
-    const input = document.createElement(['textarea','ids'].includes(kind) ? 'textarea' : ['role','category'].includes(kind) ? 'select' : 'input');
+    const input = document.createElement(['textarea','ids'].includes(kind) ? 'textarea' : ['role','category','manuscriptStatus'].includes(kind) ? 'select' : 'input');
     input.id = id;
     input.dataset.field = key;
     const originalArray = kind === 'ids' || Array.isArray(owner[key]);
@@ -154,6 +156,10 @@
       if (kind === 'number') { input.min = '1900'; input.max = '2100'; input.step = '1'; }
       if (kind === 'url' || kind === 'image' || kind === 'noticeurl') input.inputMode = 'url';
       input.value = Array.isArray(owner[key]) ? owner[key].join(', ') : owner[key] == null ? '' : String(owner[key]);
+      if (kind === 'manuscriptStatus') {
+        for (const [value, text] of manuscriptStatuses) { const option = node('option', text); option.value = value; input.append(option); }
+        input.value = owner[key] ?? 'under-review';
+      }
       if (kind === 'textarea' || kind === 'ids') input.rows = 3;
       const fieldLabel = node('label', label); fieldLabel.htmlFor = id;
       field.append(fieldLabel, input);
@@ -161,7 +167,7 @@
     if (hint) { const small = node('small', hint); small.id = id + '-hint'; input.setAttribute('aria-describedby', small.id); field.append(small); }
     let editStarted = false;
     input.addEventListener('focus', () => { editStarted = false; });
-    input.addEventListener(['checkbox','category'].includes(kind) ? 'change' : 'input', () => {
+    input.addEventListener(['checkbox','category','manuscriptStatus'].includes(kind) ? 'change' : 'input', () => {
       if (!editStarted) { remember(); editStarted = true; }
       let value = kind === 'checkbox' ? input.checked : kind === 'number' && input.value !== '' ? Number(input.value) : input.value;
       if (originalArray) value = input.value.split(kind === 'ids' ? /[,\n]+/ : ',').map((part) => part.trim()).filter(Boolean);
@@ -171,7 +177,7 @@
       owner[key] = value;
       if (onValue) onValue(key, value);
       changed();
-      if (onTitle && ['title', 'name', 'date', 'year', 'role', 'category'].includes(key)) onTitle();
+      if (onTitle && ['title', 'name', 'date', 'year', 'role', 'category', 'status'].includes(key)) onTitle();
     });
     target.append(field);
   }
@@ -462,6 +468,7 @@
       if (!data[current]) data[current] = [];
       const item = { id: current + '-' + (typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : Date.now().toString(36)) };
       fields[current].forEach(([key,,kind]) => item[key] = kind === 'checkbox' ? false : kind === 'ids' ? [] : kind === 'number' ? new Date().getFullYear() : '');
+      if (current === 'underReview') item.status = 'under-review';
       if (current === 'research') item.topics = [];
       if (current === 'news') { item.date = new Date().toLocaleDateString('sv-SE'); item.content = []; }
       data[current].unshift(item); changed(); render();
@@ -472,7 +479,7 @@
     entries.forEach((item, index) => {
       const entry = node('details', undefined, 'entry'); entry.dataset.entryIndex = String(index);
       const summary = node('summary'); const text = node('div', undefined, 'entry-title'); const meta = node('div', undefined, 'entry-meta');
-      const updateTitle = () => { text.replaceChildren(document.createTextNode(item.title || item.name || '제목 없는 새 항목'), meta); meta.textContent = [item.date || item.year || '', item.category || item.role || ''].filter(Boolean).join(' · '); };
+      const updateTitle = () => { text.replaceChildren(document.createTextNode(item.title || item.name || '제목 없는 새 항목'), meta); meta.textContent = current === 'underReview' ? manuscriptStatuses.get(item.status ?? 'under-review') : [item.date || item.year || '', item.category || item.role || ''].filter(Boolean).join(' · '); };
       updateTitle(); summary.append(text); entry.append(summary);
       const body = node('div', undefined, 'entry-body'); const group = node('div', undefined, 'fields');
       fields[current].forEach((field) => renderField(item, field, group, updateTitle)); body.append(group);

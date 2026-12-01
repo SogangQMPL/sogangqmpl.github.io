@@ -92,7 +92,10 @@ export function validateSiteData(value) {
       links(item, ['image', 'icon', 'url', 'imageSource'], '항목');
       if (item.labAuthors !== undefined) stringList(item.labAuthors, '연구실 저자');
       if (key === 'publications' && (!Number.isInteger(Number(item.year)) || Number(item.year) < 1900 || Number(item.year) > 2100)) invalid('논문 출판 연도를 확인하세요.');
-      if (key === 'underReview' && !item.authors?.trim()) invalid('심사 중 논문의 저자를 입력하세요.');
+      if (key === 'underReview') {
+        if (!item.authors?.trim()) invalid('원고의 저자를 입력하세요.');
+        if (item.status !== undefined && !['under-review','in-preparation'].includes(item.status)) invalid('원고 상태를 확인하세요.');
+      }
       if (key !== 'news') continue;
       const date = item.date?.match(/^(\d{4})-(\d{2})(?:-(\d{2}))?$/);
       if (!date || +date[2] < 1 || +date[2] > 12 || (date[3] && (+date[3] < 1 || +date[3] > new Date(Date.UTC(+date[1], +date[2], 0)).getUTCDate()))) invalid('소식 날짜를 실제 YYYY-MM 또는 YYYY-MM-DD 형식으로 입력하세요.');
