@@ -115,6 +115,11 @@ assert.equal(publicationTitle(formattedTitle,'Research result'),'Research result
 assert.equal(publicationTitle({title:'<img src=x>',titleSegments:[{text:'<img src=x>',italic:true}]}),'<em>&lt;img src=x&gt;</em>','Formatted title text must be escaped');
 const styled=structuredClone(data);styled.publications[0].title=formattedTitle.title;styled.publications[0].titleSegments=formattedTitle.titleSegments;styled.publications[0].featured=true;
 for(const page of ['publications','index'])assert(render(styled,page).includes('Bilayer 2<em>H</em>-MoSe₂'),`${page}: title formatting must be shared`);
+const manuscriptSamples=[{id:'legacy',title:'First title',authors:'First Author'},{id:'new',title:'Second title',authors:'Second Author*',status:'in-preparation'}];
+const manuscriptPage=render({...data,underReview:manuscriptSamples},'publications');
+const manuscriptText=[...manuscriptPage.matchAll(/<article\b[^>]*\bdata-manuscript-id="[^"]+"[^>]*>([\s\S]*?)<\/article>/g)]
+ .map(([,html])=>html.replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim());
+assert.deepEqual(manuscriptText,manuscriptSamples.map(p=>p.title+' '+p.authors),'Public manuscript entries show only the title and authors for every status');
 const injected=structuredClone(data);injected.people[0].name='<img src=x onerror=alert(1)>';assert(!render(injected,'people').includes('<img src=x'));
 const portraitReplacement=structuredClone(data);
 for(const [index,page] of [[0,'people'],[1,'students']]){

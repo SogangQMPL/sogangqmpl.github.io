@@ -375,8 +375,7 @@ function publicationsPage(data,page,edit) {
   const inPreparation=p.status==='in-preparation';
   return `<article class="under-review-entry"${p===firstInPreparation?' id="in-preparation"':''} data-manuscript-id="${e(p.id)}"${edit.item(path,inPreparation?'준비 중 원고':'심사 중 원고')}>
    <div class="pub-content"><h3${edit(path+'/title','publication-title','원고 제목',{segmentsPath:path+'/titleSegments',urlPath:path+'/url'})}>${safeURL(p.url)?external(p.url,title):title}</h3>
-   <p class="authors"${edit(path+'/authors','multiline','원고 저자',{labAuthorsPath:path+'/labAuthors'})}>${publicationAuthors(p)}</p>
-   ${inPreparation?'<p class="manuscript-status">In preparation</p>':''}</div></article>`;
+   <p class="authors"${edit(path+'/authors','multiline','원고 저자',{labAuthorsPath:path+'/labAuthors'})}>${publicationAuthors(p)}</p></div></article>`;
  }).join('');
  const manuscriptSection=entries?`<section id="under-review" class="under-review" aria-labelledby="under-review-heading"${edit.collection('/underReview','원고')}><h2 id="under-review-heading">Under review</h2>${entries}</section>`:'';
  const pubs=sortedPublications(data), periods=data.publicationYearGroups||[], years=[...new Set(pubs.map(p=>publicationYearGroup(p.year,periods)))];

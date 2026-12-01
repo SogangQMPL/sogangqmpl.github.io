@@ -8,7 +8,7 @@
     { key: 'basic', label: '기본 정보', help: '홈 상단 공지와 연구실 기본 정보, 모집 안내를 관리합니다.' },
     { key: 'news', label: '소식 · Activities', help: 'Conferences는 행사당 한 글에 발표자·참석자·사진을 모으고, 개인 수상은 Awards에 별도로 올립니다. Activities 분류는 활동 페이지에 표시됩니다.' },
     { key: 'publications', label: '논문', help: '공개 화면은 최신 연도순입니다. 위로·아래로는 같은 연도 안의 순서를 바꿉니다. 대표 논문은 최신순 최대 3편을 홈에 표시합니다.' },
-    { key: 'underReview', label: '준비 · 심사 중 원고', help: '원고는 Publications의 Under review 목록에 표시됩니다. 준비 중인 원고에는 저자 아래에 In preparation이 표시됩니다.' },
+    { key: 'underReview', label: '준비 · 심사 중 원고', help: 'Publications의 Under review 목록에는 제목과 저자만 표시됩니다. 원고 상태는 편집기에서 관리합니다.' },
     { key: 'people', label: '구성원', help: '연구실 구성원 정보를 관리합니다. 공개할 수 있는 정보만 입력해 주세요.' },
     { key: 'research', label: '연구 분야', help: '3개 연구 주제 아래의 하위 주제와 관련 논문을 관리합니다. 순서대로 공개 화면에 표시됩니다.' }
   ];
