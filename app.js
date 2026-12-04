@@ -152,15 +152,16 @@ function connectPhoton(){
  const sprite=track.querySelector('.photon-sprite');
  const art=sprite.querySelector('.photon-art');
  const toy=track.querySelector('.photon-toy');
+ const speech=track.querySelector('.photon-speech');
  const visiting=Math.random()<.5;
  const house=parade.querySelector('.photon-house');
- const houseFloor=house.parentElement;
+ const houseFloor=house.closest('.photon-house-floor');
  parade.style.setProperty('--house-position',String(.06+Math.random()*.88));
  if(!visiting||typeof art?.animate!=='function'){
   template.remove();
   return;
  }
- house.alt="Photon's cat house.";
+ house.alt="Photon's wooden cat house and perch.";
  template.replaceWith(track);
 
  // Sprite-sheet rows are registered to the same baseline in both directions.
@@ -205,14 +206,19 @@ function connectPhoton(){
  }
  const chooseActivity=shuffledChoice(['observe','groom','stretch','nest','relocate']);
  const chooseToy=shuffledChoice(['catch','miss','nudge']);
+ const choosePerchRest=shuffledChoice(['sit','loaf','nap','groom','wash']);
  let untilToy=Math.random()<.45?0:1;
 
  let width=0,houseFloorWidth=0,direction=1,start=4,end=4;
  let movement,pose,toyMotion,houseDepth,houseMask,legType;
  let houseVisit=null;
+ let perchVisit=null;
  let pointer=null,pointerFrame=0,armed=true,nextDodge=0,lastThreat=null;
+ let speechMotion=null,speechShownAt=0,chaseCount=0,lastChaseAt=-Infinity,lastChasePoint=null,movedAway=true;
+ let calmClock=null,reliefDue=false;
  let escapeDirection=0,nextTurn=0;
- let waitingAtEdge=false,afterWalkHome=null,parkedPointer=null,restsUntilHouse=0;
+ let waitingAtEdge=false,afterWalkHome=null,parkedPointer=null,restsUntilHouse=1;
+ let nextVisitIsPerch=true;
  let visible=typeof IntersectionObserver!=='function';
  function watchPointer(){
   if(!pointerFrame&&pointer&&visible&&!document.hidden)pointerFrame=requestAnimationFrame(samplePointer);
@@ -220,11 +226,18 @@ function connectPhoton(){
  function syncPlayback(){
   if(!movement)return;
   const playing=visible&&!document.hidden;
+  if(calmClock){if(playing)calmClock.play();else calmClock.pause();}
+  if(speechMotion){
+   if(playing&&performance.now()-speechShownAt>5000)clearSpeech();
+   else if(playing)speechMotion.play();
+   else speechMotion.pause();
+  }
+  parade.toggleAttribute('data-playing',playing);
   for(const animation of [movement,pose,toyMotion,houseDepth,houseMask].filter(Boolean)){
    if(playing)animation.play();
    else animation.pause();
   }
-  if(playing){loadBehaviors();watchPointer();}
+  if(playing){loadBehaviors();watchPointer();offerPurr();}
   else{
    cancelAnimationFrame(pointerFrame);
    pointerFrame=0;
@@ -255,17 +268,18 @@ function connectPhoton(){
   end=to;
   legType=action;
   parade.dataset.action=action;
-  const reaction=Object.hasOwn(reactionFrames,action);
-  const custom=!options.base&&(reaction||Object.hasOwn(behaviorFrames,action));
+  const row=options.row||action;
+  const reaction=Object.hasOwn(reactionFrames,row);
+  const custom=!options.base&&(reaction||Object.hasOwn(behaviorFrames,row));
   sprite.classList.toggle('photon-acting',custom);
-  sprite.classList.toggle('photon-facing-left',custom&&direction<0);
+  sprite.classList.toggle('photon-facing-left',(custom||options.faceTravel)&&direction<0);
   art.style.backgroundImage=custom?`url("${(reaction?reactionSheet:behaviorSheet).src}")`:originalSheet;
   const path=options.path||[{transform:translation(from)},{transform:translation(to)}];
   movement=route.animate(path,{duration,fill:'both'});
-  pose=art.animate(options.frames||reactionFrames[action]||behaviorFrames[action],{duration:options.cycle||duration,iterations:options.loops||1,fill:'both'});
+  pose=art.animate(options.frames||reactionFrames[row]||behaviorFrames[row],{duration:options.cycle||duration,iterations:options.loops||1,fill:'both'});
   toy.hidden=!options.ball;
   toyMotion=options.ball?toy.animate(options.ball,{duration,fill:'both'}):null;
-  houseDepth=options.depth?sprite.animate(options.depth,{duration,fill:'both'}):null;
+  houseDepth=options.depth?art.animate(options.depth,{duration,fill:'both'}):null;
   houseMask=options.mask?track.animate(options.mask,{duration,fill:'both'}):null;
   movement.onfinish=onfinish;
   syncPlayback();
@@ -295,8 +309,9 @@ function connectPhoton(){
   knead:{pose:'knead',fallback:'wash',pause:1750,gait:'walk',duration:1510,beats:[[0,0],[.26,.28,.035],[.4,.36],[.67,.67,.04],[.8,.78],[1,1]]},
  };
  const chooseEntrance=shuffledChoice(Object.keys(entrances));
- // The arched opening and front edge of the cushion in the 256×187 house illustration.
- const doorway=[[.164,.897],[.151,.758],[.155,.605],[.179,.494],[.224,.419],[.289,.369],[.354,.347],[.412,.348],[.475,.372],[.532,.419],[.582,.5],[.616,.61],[.624,.746],[.611,.897]];
+ // Outline of the wooden doorway in the house-and-perch illustration, clockwise from the sill.
+ const doorCenter=.299;
+ const doorway=[[.127,.932],[.114,.815],[.109,.707],[.112,.601],[.135,.496],[.174,.423],[.229,.366],[.291,.346],[.348,.357],[.405,.399],[.447,.473],[.473,.57],[.482,.694],[.479,.811],[.468,.932]];
  function houseGeometry(visit){
   const stage=parade.dataset.houseStage;
   const inside=stage==='inside',exiting=stage==='exit';
@@ -304,18 +319,19 @@ function connectPhoton(){
   const to=stage==='enter'||inside?visit.door:visit.porch;
   if(stage==='approach')return {from,to,path:[{transform:translation(from)},{transform:translation(to)}]};
   const illustration=house.getBoundingClientRect(),lane=track.getBoundingClientRect();
-  const bed=illustration.height*.145;
-  const small=Math.min(.72,Math.max(.30,illustration.width*.39/sprite.clientWidth));
-  const opening=Math.max(1,illustration.width*.46);
-  const clearance=(Math.abs(visit.door-visit.porch)*width/100+sprite.clientWidth)*2/opening;
+  const localX=x=>illustration.left-lane.left+illustration.width*x;
+  const localY=y=>illustration.top-lane.top+illustration.height*y;
+  const point=(x,y)=>`${x.toFixed(2)}px ${y.toFixed(2)}px`;
+  const arch=doorway.map(([x,y])=>point(localX(x),localY(y)));
+  const doorX=localX(doorCenter);
+  const reach=Math.abs(visit.door-visit.porch)*width/100+sprite.clientWidth*1.3;
   function clip(depth){
-   const outside=1-depth,scaleX=1+outside*clearance,scaleY=1+outside*4;
-   const points=doorway.map(([x,y])=>{
-    const px=illustration.left-lane.left+illustration.width*(.39+(x-.39)*scaleX);
-    const py=illustration.top-lane.top+illustration.height*(.76+(y-.76)*scaleY);
-    return `${px.toFixed(2)}px ${py.toFixed(2)}px`;
-   });
-   return `polygon(${points.join(',')})`;
+   // The arch never changes size. The second contour exposes the part of the cat still on the porch.
+   const edge=doorX+visit.side*(2*depth-1)*reach;
+   const left=visit.side<0?-sprite.clientWidth:edge,right=visit.side<0?edge:lane.width+sprite.clientWidth;
+   const bottom=lane.height+sprite.clientHeight;
+   const porch=[point(left,0),point(right,0),point(right,bottom),point(left,bottom)];
+   return `polygon(${[...arch,arch[0],...porch,porch[0],arch[0]].join(',')})`;
   }
   const beats=inside?[[0,1],[1,1]]:exiting?[[0,1],[.18,.91],[.45,.62],[.76,.26],[1,0]]:visit.entry.beats;
   const path=[],depth=[],mask=[];
@@ -323,8 +339,10 @@ function connectPhoton(){
    const indoors=Math.max(0,Math.min(1,(towardDoor-.22)/.78));
    const x=visit.porch+(visit.door-visit.porch)*towardDoor;
    path.push({offset,transform:translation(x,hop*illustration.height)});
-   const y=sprite.clientWidth*3/96-bed*indoors,scale=1-(1-small)*indoors;
-   depth.push({offset,transformOrigin:'50% 97.115%',transform:`translateY(${y}px) scale(${scale})`,filter:`brightness(${1-.12*indoors})`});
+   // Slip sideways behind the jamb and lower the head behind the sill at full sprite size.
+   const tuck=Math.max(0,(towardDoor-.47)/.53);
+   const sideways=-visit.side*illustration.width*.21*tuck;
+   depth.push({offset,transform:`translate(calc(var(--photon-facing,1) * ${sideways}px), ${sprite.clientHeight*1.16*tuck}px)`,filter:`brightness(${1-.24*indoors})`});
    mask.push({offset,clipPath:clip(indoors)});
   }
   return {from,to,path,depth,mask};
@@ -358,13 +376,13 @@ function connectPhoton(){
   houseMask?.effect.setKeyframes(layout.mask);
   return true;
  }
- function visitHouse(position,onexit){
+ function visitHouse(position,onexit,startInside=false){
   if(houseVisit)leaveHouseVisit();
-  const name=chooseEntrance(),entry=entrances[name],door=doorSpot();
+  const name=startInside?null:chooseEntrance(),entry=entrances[name],door=doorSpot();
   const side=Math.sign(position-door)||(door<50?1:-1);
   const visit={entry,door,porch:position,side};
   houseVisit=visit;
-  parade.dataset.houseEntrance=name;
+  if(name)parade.dataset.houseEntrance=name;
   function phase(stage){
    parade.dataset.houseStage=stage;
    return houseGeometry(visit);
@@ -382,24 +400,100 @@ function connectPhoton(){
      const porch=visit.porch;
      leaveHouseVisit();
      onexit(porch);
-    }else{
-     visit.porch=yardSpot(visit.door+visit.side);
-     visit.side=Math.sign(visit.porch-visit.door)||visit.side;
-     const bed=phase('inside');
-     const sleepy=Math.random()<.7;
-     restAt(visit.door,sleepy?'nap':'loaf',between(32000,66000),()=>{
-      if(sleepy&&behaviorsReady){
-       playSegment('wake',visit.door,visit.door,1250,houseGeometry(visit),()=>cross('exit'));
-      }else cross('exit');
-     },bed);
-    }
+    }else restInside();
    });
   }
+  function restInside(){
+   visit.porch=yardSpot(visit.door+visit.side);
+   visit.side=Math.sign(visit.porch-visit.door)||visit.side;
+   const bed=phase('inside');
+   const sleepy=!startInside&&Math.random()<.7;
+   const duration=startInside?between(6500,11500):between(32000,66000);
+   restAt(visit.door,sleepy?'nap':'loaf',duration,()=>{
+    if(sleepy&&behaviorsReady){
+     playSegment('wake',visit.door,visit.door,1250,houseGeometry(visit),()=>cross('exit'));
+    }else cross('exit');
+   },bed);
+  }
+  if(startInside){restInside();return;}
   direction=-side;
   const porch=phase('approach');
   const preparation=!behaviorsReady?'sit':!reactionsReady&&entry.fallback?entry.fallback:entry.pose;
   const options=behaviorsReady?porch:{...porch,base:true,frames:[frame(0,0,0),frame(0,0,1)]};
   playSegment(preparation,position,position,entry.pause,options,()=>cross('enter'));
+ }
+ function perchLayout(visit){
+  const perch=perchSpot(),stage=parade.dataset.perchStage;
+  if(stage==='rest'){
+   const transform=translation(perch.position,perch.lift);
+   return {from:perch.position,to:perch.position,path:[{transform},{transform}]};
+  }
+  const ascending=stage==='up';
+  const ground=ascending?visit.ground:yardSpot(perch.position);
+  const from=ascending?ground:perch.position,to=ascending?perch.position:ground;
+  const distance=Math.abs(to-from)*width/100;
+  const arch=Math.min(46,Math.max(19,perch.lift*.45+distance*.08));
+  const path=[{offset:0,transform:translation(from,ascending?0:perch.lift)}];
+  // The pounce sheet loads the hind legs in frame 0 and plants the front paws in frame 6.
+  for(let step=0;step<=12;step++){
+   const t=step/12;
+   const height=(ascending?t:1-t)*perch.lift+4*arch*t*(1-t);
+   path.push({offset:.125+.625*t,transform:translation(from+(to-from)*t,height)});
+  }
+  path.push({offset:1,transform:translation(to,ascending?perch.lift:0)});
+  return {from,to,path,duration:Math.min(1000,Math.max(620,500+distance*1.5+perch.lift))};
+ }
+ function leavePerchVisit(){
+  if(!perchVisit)return false;
+  perchVisit=null;
+  delete parade.dataset.perchStage;
+  movement.onfinish=null;
+  return true;
+ }
+ function resizePerchVisit(){
+  if(!perchVisit)return false;
+  perchVisit.ground=yardSpot(doorSpot()+perchVisit.side);
+  const layout=perchLayout(perchVisit);
+  start=layout.from;
+  end=layout.to;
+  if(start!==end){
+   direction=Math.sign(end-start);
+   sprite.classList.toggle('photon-facing-left',direction<0);
+  }
+  movement.effect.setKeyframes(layout.path);
+  return true;
+ }
+ function visitPerch(position,onexit){
+  if(perchVisit)leavePerchVisit();
+  const visit={ground:position,side:Math.sign(position-doorSpot())||1};
+  perchVisit=visit;
+  function jump(stage,onland){
+   parade.dataset.perchStage=stage;
+   const layout=perchLayout(visit);
+   direction=Math.sign(layout.to-layout.from)||direction;
+   const options={path:layout.path,row:'pounce',faceTravel:true};
+   if(!behaviorsReady){options.base=true;options.frames=jumpFrames;}
+   playSegment('perch-jump',layout.from,layout.to,layout.duration,options,onland);
+  }
+  function climbDown(){
+   jump('down',()=>{
+    const landing=end;
+    leavePerchVisit();
+    onexit(landing);
+   });
+  }
+  jump('up',()=>{
+   parade.dataset.perchStage='rest';
+   const activity=behaviorsReady?choosePerchRest():'sit';
+   function rest(posture){
+    const layout=perchLayout(visit);
+    restAt(layout.from,posture,posture==='nap'?between(30000,58000):between(14000,33000),climbDown,{path:layout.path});
+   }
+   if(activity==='groom'||activity==='wash'){
+    const layout=perchLayout(visit),cycle=between(1250,1650);
+    playSegment(activity,layout.from,layout.to,cycle*2,{path:layout.path,cycle,loops:2},()=>rest('loaf'));
+   }else rest(activity);
+  });
  }
  function trackEnd(side){
   // The 144px art cell extends a quarter of the 96px hitbox on each side.
@@ -409,16 +503,20 @@ function connectPhoton(){
  function onTrack(position){
   return Math.max(trackEnd(-1),Math.min(trackEnd(1),position));
  }
- function doorSpot(){
+ function housePosition(at){
   const box=house.getBoundingClientRect();
-  // The arch is left of center in the three-quarter view of the house.
-  const x=box.left-parade.getBoundingClientRect().left+box.width*.39;
+  const x=box.left-parade.getBoundingClientRect().left+box.width*at;
   return onTrack((x-sprite.clientWidth/2)*100/width);
+ }
+ function doorSpot(){return housePosition(doorCenter);}
+ function perchSpot(){
+  const box=house.getBoundingClientRect();
+  return {position:housePosition(.845),lift:box.height*(1-.23)};
  }
  function yardSpot(position){
   const door=doorSpot(),side=position<door?-1:1;
   const houseWidth=house.getBoundingClientRect().width;
-  const gap=(houseWidth*(side<0?.39:.61)+sprite.clientWidth*.50)*100/width;
+  const gap=(houseWidth*(side<0?.27:.37)+sprite.clientWidth*.42)*100/width;
   const target=onTrack(door+side*gap);
   return Math.abs(target-door)>=gap*.75?target:onTrack(door-side*gap);
  }
@@ -455,17 +553,19 @@ function connectPhoton(){
    }else beginActivity(position);
   });
  }
- function activityEnd(side){
-  return onTrack(doorSpot()+side*sprite.clientWidth*2.7/width*100);
+ function activityEnd(side,position){
+  const door=doorSpot(),porchSide=position<door?-1:1;
+  const reach=porchSide===side?1.65:.47;
+  return onTrack(door+porchSide*sprite.clientWidth*reach*100/width);
  }
  function faceOpenSpace(position,needed){
-  const ahead=Math.abs(activityEnd(direction)-position),behind=Math.abs(activityEnd(-direction)-position);
+  const ahead=Math.abs(activityEnd(direction,position)-position),behind=Math.abs(activityEnd(-direction,position)-position);
   if(ahead*width/100<needed&&behind>ahead)direction*=-1;
  }
  function playToy(position){
   const outcome=reactionsReady?chooseToy():'classic';
   faceOpenSpace(position,Math.min(width*.46,sprite.clientWidth*3.4));
-  const edge=activityEnd(direction);
+  const edge=activityEnd(direction,position);
   const span=direction*Math.min(Math.abs(edge-position)*.74,sprite.clientWidth*between(2.5,3.6)/width*100);
   // Contact points use the original 96×104 drawing coordinates. The toy's CSS center is 7px above the floor.
   const body=direction*sprite.clientWidth/width*100;
@@ -476,7 +576,9 @@ function connectPhoton(){
   const chaseFrom=waiting+(catchAt-waiting)*.56,chaseTo=position+span*.58;
   // The toy lane starts at the cat's center. Keep the entire 13px orbit inside the track, including at phone widths.
   const ballMargin=(8-sprite.clientWidth/2)/width*100;
-  const ball=(x,offset,lift=floorLift,opacity=1)=>({transform:translation(Math.max(ballMargin,Math.min(100-ballMargin,x)),lift),offset,opacity});
+  const door=doorSpot(),toyReach=sprite.clientWidth*2.25*100/width;
+  const left=Math.max(ballMargin,door-toyReach),right=Math.min(100-ballMargin,door+toyReach);
+  const ball=(x,offset,lift=floorLift,opacity=1)=>({transform:translation(Math.max(left,Math.min(right,x)),lift),offset,opacity});
   const hold=x=>[ball(x,0),ball(x,1)];
   if(outcome==='nudge'){
    // Watch from x142 to x114, then take a short step so the nose meets the stationary orb in column 4.
@@ -513,7 +615,11 @@ function connectPhoton(){
  function beginActivity(position){
   if(restsUntilHouse===0){
    restsUntilHouse=Math.random()<.65?1:2;
-   visitHouse(position,settle);
+   if(nextVisitIsPerch){
+    if(position<doorSpot())walkHome(position,porch=>visitPerch(porch,settle),1);
+    else visitPerch(position,settle);
+   }else visitHouse(position,settle);
+   nextVisitIsPerch=!nextVisitIsPerch;
    return;
   }
   restsUntilHouse--;
@@ -526,7 +632,7 @@ function connectPhoton(){
   const name=chooseActivity();
   if(name==='relocate'){
    faceOpenSpace(position,sprite.clientWidth*1.5);
-   const edge=activityEnd(direction);
+   const edge=activityEnd(direction,position);
    const step=Math.min(Math.abs(edge-position),sprite.clientWidth*between(.7,1.45)/width*100);
    const target=position+direction*step;
    playPoses(position,[['sniff',1250]],()=>{
@@ -539,15 +645,15 @@ function connectPhoton(){
    playPoses(position,activities[name],settle);
   }
  }
- function walkHome(position,onArrival){
-  afterWalkHome=onArrival;
-  const target=yardSpot(position);
+ function walkHome(position,onArrival,side=Math.sign(position-doorSpot())||1){
+  afterWalkHome={onArrival,side};
+  const target=yardSpot(doorSpot()+side);
   direction=target>=position?1:-1;
   const speed=Math.max(36,Math.min(80,width*.085));
   const duration=Math.max(1,Math.abs(target-position)*width/100/speed*1000);
   playSegment('walk-home',position,target,duration,{frames:direction>0?rightFrames:leftFrames,cycle:1200,loops:Infinity},()=>onArrival(target));
  }
- function playAfterEscape(position){
+ function playOnPorch(position){
   restAt(position,'loaf',between(4500,8000),()=>{
    untilToy=0;
    restsUntilHouse=1;
@@ -563,7 +669,7 @@ function connectPhoton(){
    lastThreat=null;
    // A cat coming back of its own accord can pass a still cursor. A fresh approach can startle it again.
    parkedPointer=pointer;
-   walkHome(position,playAfterEscape);
+   walkHome(position,playOnPorch);
   });
  }
  function escapeLeg(position,action,landing,initialLift=0){
@@ -575,8 +681,13 @@ function connectPhoton(){
   let path;
   if(leaping)path=leapFrames(position,target,initialLift);
   else if(initialLift>1){
-   const landAt=Math.min(.8,130/duration);
-   path=[{transform:translation(position,initialLift),offset:0},{transform:translation(position+(target-position)*landAt),offset:landAt},{transform:translation(target),offset:1}];
+   const fallTime=Math.min(400,Math.max(130,Math.sqrt(2*initialLift/1800)*1000));
+   const landAt=Math.min(.8,fallTime/duration);
+   path=[0,.25,.5,.75,1].map(t=>({
+    offset:landAt*t,
+    transform:translation(position+(target-position)*landAt*t,initialLift*(1-t*t)),
+   }));
+   path.push({offset:1,transform:translation(target)});
   }
   const frames=leaping?jumpFrames:direction>0?rightFrames:leftFrames;
   playSegment(action,position,target,duration,{path,frames,cycle:leaping?duration:480,loops:leaping?1:Infinity},()=>{
@@ -600,18 +711,13 @@ function connectPhoton(){
   width=nextWidth;
   houseFloorWidth=nextFloorWidth;
   if(!movement){
-   const position=yardSpot(Math.random()<.5?0:100);
-   direction=position<doorSpot()?1:-1;
-   restAt(position,'sit',between(8000,15000),()=>{
-    if(behaviorsReady)beginActivity(position);
-    else settle(position);
-   });
+   visitHouse(yardSpot(perchSpot().position),playOnPorch,true);
   }else{
    const {position,lift}=currentLocation();
    const fitted=onTrack(position);
-   if(resizeHouseVisit(fitted))return;
+   if(resizeHouseVisit()||resizePerchVisit())return;
    if(legType==='sprint')escapeLeg(fitted,'sprint',undefined,lift);
-   else if(legType==='walk-home')walkHome(fitted,afterWalkHome);
+   else if(legType==='walk-home')walkHome(fitted,afterWalkHome.onArrival,afterWalkHome.side);
    else if((waitingAtEdge||lookingBack())&&Math.abs(fitted-position)>.001)waitAtEdge(fitted);
    else if(!waitingAtEdge&&!lookingBack()&&legType!=='leap'&&(toyMotion||legType==='walk'||Math.abs(fitted-position)>.001||outsideRestArea(fitted)))settle(fitted);
   }
@@ -631,7 +737,70 @@ function connectPhoton(){
   const box=sprite.getBoundingClientRect();
   return dodge(threat.x-box.left-box.width/2,threat);
  }
- function dodge(pointerOffset,point=null,time=performance.now()){
+ function clearSpeech(){
+  if(!speechMotion)return;
+  speechMotion.onfinish=null;
+  speechMotion.cancel();
+  speechMotion=null;
+  speech.hidden=true;
+  delete speech.dataset.mood;
+  if(speech.parentElement!==route)route.append(speech);
+ }
+ function showSpeech(mood,words,indoors=false){
+  if(speechMotion&&speech.dataset.mood===mood)return;
+  clearSpeech();
+  if(indoors)house.parentElement.append(speech);
+  speech.textContent=words;
+  speech.dataset.mood=mood;
+  speech.hidden=false;
+  speechShownAt=performance.now();
+  speechMotion=speech.animate([{opacity:0},{opacity:1,offset:.07},{opacity:1,offset:.84},{opacity:0}],{duration:2400,fill:'both'});
+  speechMotion.onfinish=clearSpeech;
+ }
+ function offerPurr(){
+  if(!reliefDue&&speech?.dataset.mood!=='content')return;
+  const indoors=parade.dataset.houseStage==='inside';
+  const resting=['sit','loaf','groom','wash'].includes(legType);
+  const atHome=indoors||parade.dataset.perchStage==='rest'||(!houseVisit&&!waitingAtEdge&&!outsideRestArea(start));
+  if(!resting||!atHome){
+   if(speech?.dataset.mood==='content')clearSpeech();
+   return;
+  }
+  if(reliefDue){
+   reliefDue=false;
+   showSpeech('content','Purr…',indoors);
+  }
+ }
+ function restartCalmClock(){
+  reliefDue=false;
+  if(calmClock){
+   calmClock.currentTime=0;
+   calmClock.play();
+   return;
+  }
+  // No visual effect; this quiet interval pauses with the mascot when the footer is out of view.
+  calmClock=speech.animate([{},{}],{duration:18000});
+  calmClock.onfinish=()=>{
+   calmClock.cancel();
+   calmClock=null;
+   reliefDue=chaseCount>=2;
+   chaseCount=0;
+   if(visible&&!document.hidden)offerPurr();
+  };
+ }
+ function reactToChase(input,point,time){
+  if(!speech||!input||time-lastChaseAt<900)return;
+  // A stationary cursor can still trigger a safety dodge as Photon walks past it.
+  if(input==='mouse'&&(!movedAway||time-point.movedAt>700))return;
+  chaseCount=Math.min(3,chaseCount+1);
+  lastChaseAt=time;
+  lastChasePoint=point;
+  movedAway=input!=='mouse';
+  const [mood,words]=[['startled','Huh?'],['annoyed','Hey!'],['angry','Hiss!']][chaseCount-1];
+  restartCalmClock();
+  showSpeech(mood,words);
+ }
+ function dodge(pointerOffset,point=null,time=performance.now(),input){
   if(!movement||legType==='leap')return false;
   const {position,lift}=currentLocation();
   const threatX=position*width/100+pointerOffset;
@@ -649,8 +818,10 @@ function connectPhoton(){
   const movedAhead=point&&lastThreat&&Math.abs(point.x-lastThreat.x)>sprite.clientWidth*.65;
   const mustLeap=ahead>2&&(newCourse||armed||movedAhead);
   if(!newCourse&&!mustLeap)return false;
+  reactToChase(input,point,time);
   waitingAtEdge=false;
   leaveHouseVisit();
+  leavePerchVisit();
   parkedPointer=null;
   if(newCourse)nextTurn=time+760;
   escapeDirection=farSide;
@@ -677,11 +848,14 @@ function connectPhoton(){
   const distance=(dx/rx)**2+(dy/ry)**2;
   if(distance>1.65)armed=true;
   if(distance<=1&&(armed||touch||escapeDirection)&&time>=nextDodge){
-   if(dodge(dx,point,time))armed=false;
+   if(dodge(dx,point,time,touch?'touch':'mouse'))armed=false;
   }else if(lookingBack()&&distance<=4&&!safeToRest()){
    dodge(dx,point,time);
   }
-  if(start===end||Math.abs(dy)>ry+16)return false;
+  if(legType==='perch-jump'){
+   const floor=parade.getBoundingClientRect().bottom;
+   if(point.y<floor-perchSpot().lift-46-sprite.clientHeight-18||point.y>floor+18)return false;
+  }else if(start===end||Math.abs(dy)>ry+16)return false;
   const relativeX=point.x-parade.getBoundingClientRect().left-box.width/2;
   return relativeX>=Math.min(start,end)*width/100-rx&&relativeX<=Math.max(start,end)*width/100+rx;
  }
@@ -696,7 +870,10 @@ function connectPhoton(){
    movement.currentTime=0;
    pose.currentTime=0;
   }
-  pointer={x:event.clientX,y:event.clientY};
+  if(!pointer||event.clientX!==pointer.x||event.clientY!==pointer.y){
+   pointer={x:event.clientX,y:event.clientY,movedAt:performance.now()};
+   if(!movedAway&&lastChasePoint&&Math.hypot(pointer.x-lastChasePoint.x,pointer.y-lastChasePoint.y)>sprite.clientWidth*.75)movedAway=true;
+  }
   watchPointer();
  },{passive:true});
  window.addEventListener('scroll',watchPointer,{passive:true});
@@ -710,7 +887,7 @@ function connectPhoton(){
   }
  },{passive:true});
  sprite.addEventListener('click',event=>{
-  if(event.detail===0)dodge(direction);
+  if(event.detail===0)dodge(direction,null,performance.now(),'key');
  });
  resizeRoute();
  if(typeof ResizeObserver==='function'){
