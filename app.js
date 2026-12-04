@@ -1021,6 +1021,8 @@ function connectPhoton(){
  },{passive:true});
  window.addEventListener('scroll',watchPointer,{passive:true});
  document.addEventListener('pointerout',event=>{
+  // Lifting a finger ends its pointer, even when the next tap will land on the same doorway.
+  if(event.pointerType==='touch')return;
   if(!event.relatedTarget){
    resetDoorGestures();
    pointer=null;parkedPointer=null;lastThreat=null;armed=true;
