@@ -299,6 +299,12 @@ html:not(.nav-disclosures-ready) #main-nav .nav-item:is(:hover,:focus-within) .n
 /* Offset the sprite sheet's three transparent pixels below the standing pose. */
 .photon-sprite{display:block;width:var(--photon-width);height:100%;padding:0;border:0;appearance:none;background-color:transparent;background-size:800% 400%;background-repeat:no-repeat;transform:translateY(calc(var(--photon-width) * 3 / 96));pointer-events:auto;touch-action:manipulation}
 .photon-sprite:focus-visible{outline-offset:-4px}
+.photon-sprite.photon-acting{background-size:800% 1200%}
+.photon-sprite.photon-facing-left{scale:-1 1}
+.photon-toy{position:absolute;inset:auto var(--photon-width) 2px 0;height:0;pointer-events:none}
+.photon-toy::before,.photon-toy::after{content:'';position:absolute;border-radius:50%}
+.photon-toy::before{bottom:1px;left:calc(var(--photon-width)*.5 - 4px);width:8px;height:8px;background:radial-gradient(circle at 40% 36%,#fff8cf 8%,#f3c465 27%,#72d6e4 52%,#307ab5 82%);box-shadow:0 0 3px #6bcfec99}
+.photon-toy::after{bottom:2px;left:calc(var(--photon-width)*.5 - 6.5px);width:13px;height:6px;border:1px solid #59b5c7;transform:rotate(-29deg)}
 @media(max-width:800px){.photon-parade{--photon-width:52px}}
 .not-found{display:flex;align-items:center}
 .not-found .home-hero{width:100%}
