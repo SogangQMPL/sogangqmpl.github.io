@@ -105,7 +105,7 @@ for(const page of [...pages,...data.news.map(n=>'post-'+n.id),'404']){
  assert(html.includes('id="main"'),`${page}: main missing`);
  assert.equal(html.includes('id="photon-template"'),!['people','students','research','404'].includes(page),`${page}: unexpected mascot availability`);
  if(page==='index'){
-  for(const sheet of ['photon.webp','photon-behaviors.webp']){
+  for(const sheet of ['photon.webp','photon-behaviors.webp','photon-reactions.webp']){
    const asset='assets/mascot/'+sheet;
    assert(html.includes(asset),`Home mascot is missing its sprite sheet: ${sheet}`);
    await access(path.join(root,asset));
