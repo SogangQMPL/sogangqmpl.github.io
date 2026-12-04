@@ -146,17 +146,19 @@ function connectArchiveReturn(){
 function connectPhoton(){
  const template=document.getElementById('photon-template');
  if(!template)return;
- const parade=template.content.firstElementChild;
- const route=parade.querySelector('.photon-route');
- const sprite=parade.querySelector('.photon-sprite');
+ const parade=template.parentElement;
+ const track=template.content.firstElementChild;
+ const route=track.querySelector('.photon-route');
+ const sprite=track.querySelector('.photon-sprite');
  const art=sprite.querySelector('.photon-art');
- const toy=parade.querySelector('.photon-toy');
- const footerInner=template.nextElementSibling?.querySelector('.footer-inner');
+ const toy=track.querySelector('.photon-toy');
+ const footerInner=parade.nextElementSibling?.querySelector('.footer-inner');
  if(Math.random()>=0.5||typeof art?.animate!=='function'){
   template.remove();
   return;
  }
- template.replaceWith(parade);
+ parade.querySelector('.photon-house').alt="Photon's cat house.";
+ template.replaceWith(track);
 
  // Sprite-sheet rows are registered to the same baseline in both directions.
  function frame(column,row,offset,lastRow=3){
