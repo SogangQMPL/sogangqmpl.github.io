@@ -164,19 +164,40 @@ function connectPhoton(){
  const jumpFrames=[0,1,2,3,4,4].map((col,i)=>frame(col,3,i===5?1:i/6));
 
  let width=0,direction=1,start=4,end=4,speed=85;
- let movement,pose;
+ let movement,pose,legType;
+ let pointer=null,pointerFrame=0,armed=true,nextDodge=0;
  let visible=typeof IntersectionObserver!=='function';
+ function watchPointer(){
+  if(!pointerFrame&&pointer&&visible&&!document.hidden)pointerFrame=requestAnimationFrame(samplePointer);
+ }
  function syncPlayback(){
   if(!movement)return;
+  const playing=visible&&!document.hidden;
   for(const animation of [movement,pose]){
-   if(visible&&!document.hidden)animation.play();
+   if(playing)animation.play();
    else animation.pause();
+  }
+  if(playing)watchPointer();
+  else{
+   cancelAnimationFrame(pointerFrame);
+   pointerFrame=0;
   }
  }
  function travelTime(){
   return Math.max(1,Math.abs(end-start)/100*width/speed*1000);
  }
- function startLeg(position,action){
+ function leapFrames(from,to){
+  const height=Math.max(88,sprite.clientHeight+32);
+  return Array.from({length:13},(_,i)=>{
+   const t=i/12;
+   // Rise before crossing the pointer and land beyond it.
+   const across=Math.max(0,Math.min(1,(t-.18)/.68));
+   const x=from+(to-from)*across;
+   const lift=Math.sin(Math.PI*t)*height;
+   return {offset:t,transform:`translate(${x}%, ${-lift}px)`};
+  });
+ }
+ function startLeg(position,action,landing){
   if(movement){
    movement.onfinish=null;
    movement.cancel();
@@ -186,21 +207,25 @@ function connectPhoton(){
   if(position>=96)direction=-1;
   const edge=direction>0?96:4;
   const jumpAt=direction>0?38:61;
-  const jumping=action==='jump',sprinting=action==='sprint';
+  const jumping=action==='jump',leaping=action==='leap',sprinting=action==='sprint';
+  legType=action;
   start=position;
   speed=sprinting?280:85;
-  if(jumping)end=start;
+  if(leaping)end=landing;
+  else if(jumping)end=start;
   else if(sprinting){
    // Sprint for up to 1.2 seconds, turning naturally on reaching the edge.
    const destination=start+direction*100*speed*1.2/width;
    end=direction>0?Math.min(edge,destination):Math.max(edge,destination);
   }else end=(jumpAt-start)*direction>0?jumpAt:edge;
 
-  const duration=jumping?840:travelTime();
-  movement=route.animate([{transform:`translateX(${start}%)`},{transform:`translateX(${end}%)`}],{duration,fill:'both'});
-  const frames=jumping?jumpFrames:direction>0?rightFrames:leftFrames;
-  pose=sprite.animate(frames,{duration:jumping?840:sprinting?480:960,iterations:jumping?1:Infinity,fill:'both'});
-  movement.onfinish=()=>startLeg(end,action==='walk'&&end===jumpAt?'jump':'walk');
+  const duration=leaping?600:jumping?840:travelTime();
+  const path=leaping?leapFrames(start,end):[{transform:`translateX(${start}%)`},{transform:`translateX(${end}%)`}];
+  movement=route.animate(path,{duration,fill:'both'});
+  const airborne=jumping||leaping;
+  const frames=airborne?jumpFrames:direction>0?rightFrames:leftFrames;
+  pose=sprite.animate(frames,{duration:airborne?duration:sprinting?480:960,iterations:airborne?1:Infinity,fill:'both'});
+  movement.onfinish=()=>startLeg(end,leaping?'sprint':action==='walk'&&end===jumpAt?'jump':'walk');
   syncPlayback();
  }
  function resizeRoute(){
@@ -208,22 +233,64 @@ function connectPhoton(){
   if(!nextWidth||nextWidth===width)return;
   width=nextWidth;
   if(!movement)startLeg(4,'walk');
-  else if(start!==end){
+  else if(start!==end&&legType!=='leap'){
    const progress=movement.effect.getComputedTiming().progress??0;
    const duration=travelTime();
    movement.effect.updateTiming({duration});
    movement.currentTime=progress*duration;
   }
+  watchPointer();
  }
- sprite.addEventListener('pointerdown',event=>{
-  if(event.button===0)sprite.setPointerCapture(event.pointerId);
- });
- sprite.addEventListener('click',()=>{
-  if(!movement)return;
+ function dodge(pointerOffset){
+  if(!movement||legType==='leap')return;
   const progress=movement.effect.getComputedTiming().progress??0;
   const position=start+(end-start)*progress;
-  direction*=-1;
-  startLeg(position,'sprint');
+  direction=Math.abs(pointerOffset)<1?(position<50?1:-1):pointerOffset<0?1:-1;
+  const room=Math.abs((direction>0?96:4)-position)*width/100;
+  if(room<Math.min(138,width*.34)){
+   direction*=-1;
+   const distance=Math.max(sprite.clientWidth*2.2,Math.abs(pointerOffset)+sprite.clientWidth/2+35);
+   const landing=Math.max(4,Math.min(96,position+direction*distance/width*100));
+   startLeg(position,'leap',landing);
+  }else startLeg(position,'sprint');
+ }
+ function checkProximity(point,time,touch=false){
+  if(!movement)return false;
+  if(legType==='leap')return true;
+  const box=sprite.getBoundingClientRect();
+  const dx=point.x-box.left-box.width/2,dy=point.y-box.top-box.height/2;
+  const rx=box.width/2+30,ry=box.height/2+18;
+  const distance=(dx/rx)**2+(dy/ry)**2;
+  if(distance>1.65)armed=true;
+  if(distance<=1&&(armed||touch)&&time>=nextDodge){
+   armed=false;
+   nextDodge=time+320;
+   dodge(dx);
+  }
+  return Math.abs(dy)<=ry+16;
+ }
+ function samplePointer(time){
+  pointerFrame=0;
+  if(!pointer||!visible||document.hidden)return;
+  if(checkProximity(pointer,time))watchPointer();
+ }
+ document.addEventListener('pointermove',event=>{
+  if(event.pointerType==='touch')return;
+  pointer={x:event.clientX,y:event.clientY};
+  watchPointer();
+ },{passive:true});
+ window.addEventListener('scroll',watchPointer,{passive:true});
+ document.addEventListener('pointerout',event=>{
+  if(!event.relatedTarget){pointer=null;armed=true;}
+ },{passive:true});
+ document.addEventListener('pointerdown',event=>{
+  if(event.pointerType==='touch'&&visible&&!document.hidden){
+   pointer=null;
+   checkProximity({x:event.clientX,y:event.clientY},performance.now(),true);
+  }
+ },{passive:true});
+ sprite.addEventListener('click',event=>{
+  if(event.detail===0)dodge(direction);
  });
  resizeRoute();
  if(typeof ResizeObserver==='function')new ResizeObserver(resizeRoute).observe(route);
