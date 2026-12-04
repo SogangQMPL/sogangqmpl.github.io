@@ -206,6 +206,7 @@ function connectPhoton(){
  let movement,pose,toyMotion,legType;
  let pointer=null,pointerFrame=0,armed=true,nextDodge=0,lastThreat=null;
  let escapeDirection=0,nextTurn=0;
+ let waitingAtEdge=false,homeSpot=null,parkedPointer=null;
  let visible=typeof IntersectionObserver!=='function';
  function watchPointer(){
   if(!pointerFrame&&pointer&&visible&&!document.hidden)pointerFrame=requestAnimationFrame(samplePointer);
@@ -279,21 +280,23 @@ function connectPhoton(){
   const inset=Math.min(49,margin/width*100);
   return side>0?100-inset:inset;
  }
- function settle(position,preferred){
+ function restAt(position,action,duration,onfinish){
   // Long holds share one native timeline with a few short blinks or breaths. No idle JavaScript clock is needed.
   const base=!behaviorsReady;
-  const action=base?'sit':preferred||(Math.random()<.56?'loaf':'sit');
-  const asleep=action==='nap';
-  const duration=asleep?between(52000,95000):between(24000,49000);
+  if(base)action='sit';
   const row=base?0:behaviors.indexOf(action),rows=base?3:11;
   const columns=base?[0,1,2,3,4,5,0]:[0,1,2,3,4,5,6,7,0];
   const frames=[frame(0,row,0,rows)];
-  const gesture=asleep?1500:action==='loaf'?900:650;
+  const gesture=action==='nap'?1500:action==='loaf'?900:650;
   for(let at=between(6000,10000);at+gesture<duration;at+=gesture+between(10000,18000)){
    columns.forEach((column,i)=>frames.push(frame(column,row,(at+gesture*i/(columns.length-1))/duration,rows)));
   }
   frames.push(frame(0,row,1,rows));
-  playSegment(action,position,position,duration,{frames,base},()=>{
+  playSegment(action,position,position,duration,{frames,base},()=>onfinish(position));
+ }
+ function settle(position,preferred){
+  const action=preferred||(Math.random()<.56?'loaf':'sit'),asleep=action==='nap';
+  restAt(position,action,asleep?between(52000,95000):between(24000,49000),()=>{
    if(!behaviorsReady){settle(position);return;}
    if(asleep){
     const waking=[['wake',1500],['rub-eyes',1250]];
@@ -302,14 +305,19 @@ function connectPhoton(){
    }else beginActivity(position);
   });
  }
+ function activityEnd(side){
+  if(homeSpot===null)return trackEnd(side,true);
+  const reach=Math.min(17,sprite.clientWidth*2.5/width*100);
+  return Math.max(27,Math.min(73,homeSpot+side*reach));
+ }
  function faceOpenSpace(position,needed){
-  const room=direction*(trackEnd(direction,true)-position)*width/100;
-  if(room<needed)direction*=-1;
+  const ahead=Math.abs(activityEnd(direction)-position),behind=Math.abs(activityEnd(-direction)-position);
+  if(ahead*width/100<needed&&behind>ahead)direction*=-1;
  }
  function playToy(position){
   const outcome=reactionsReady?chooseToy():'classic';
   faceOpenSpace(position,Math.min(width*.46,sprite.clientWidth*3.4));
-  const edge=trackEnd(direction,true);
+  const edge=activityEnd(direction);
   const span=direction*Math.min(Math.abs(edge-position)*.74,sprite.clientWidth*between(2.5,3.6)/width*100);
   // Contact points use the original 96×104 drawing coordinates. The toy's CSS center is 7px above the floor.
   const body=direction*sprite.clientWidth/width*100;
@@ -364,7 +372,7 @@ function connectPhoton(){
   const name=chooseActivity();
   if(name==='relocate'){
    faceOpenSpace(position,sprite.clientWidth*1.5);
-   const edge=trackEnd(direction,true);
+   const edge=activityEnd(direction);
    const step=Math.min(Math.abs(edge-position),sprite.clientWidth*between(.7,1.45)/width*100);
    const target=position+direction*step;
    playPoses(position,[['sniff',1250]],()=>{
@@ -376,6 +384,40 @@ function connectPhoton(){
    const activities={observe:[['listen',1200],['look',1500],['tail-wrap',1300]],groom:[['groom',1200,2],['wash',1300]],stretch:[['stretch',1750]]};
    playPoses(position,activities[name],settle);
   }
+ }
+ function walkHome(position){
+  const target=homeSpot;
+  direction=target>=position?1:-1;
+  const speed=Math.max(36,Math.min(80,width*.085));
+  const duration=Math.max(1,Math.abs(target-position)*width/100/speed*1000);
+  playSegment('walk-home',position,target,duration,{frames:direction>0?rightFrames:leftFrames,cycle:1200,loops:Infinity},()=>{
+   restAt(target,'loaf',between(4500,8000),()=>{
+    untilToy=0;
+    if(behaviorsReady)beginActivity(target);
+    else settle(target);
+   });
+  });
+ }
+ function waitAtEdge(position){
+  waitingAtEdge=true;
+  restAt(position,'sit',between(4500,7000),()=>{
+   waitingAtEdge=false;
+   armed=true;
+   lastThreat=null;
+   // A cat coming back of its own accord can pass a still cursor. A fresh approach can startle it again.
+   parkedPointer=pointer;
+   let target=between(44,56);
+   if(pointer){
+    const box=sprite.getBoundingClientRect();
+    if(Math.abs(pointer.y-box.top-box.height/2)<box.height/2+24){
+     const cursor=(pointer.x-parade.getBoundingClientRect().left-box.width/2)/width*100;
+     const clearance=(box.width/2+44)/width*100;
+     if(Math.abs(cursor-target)<clearance)target=cursor+(position<50?-clearance:clearance);
+    }
+   }
+   homeSpot=Math.max(34,Math.min(66,target));
+   walkHome(position);
+  });
  }
  function escapeLeg(position,action,landing,initialLift=0){
   const leaping=action==='leap';
@@ -396,13 +438,14 @@ function connectPhoton(){
    if(fleeIfUnsafe())return;
    const recovery=[['glance-back',1200]];
    if(Math.random()<.36)recovery.push(['shake',900]);
-   playPoses(target,recovery,from=>{if(!fleeIfUnsafe())settle(from);});
+   playPoses(target,recovery,from=>{if(!fleeIfUnsafe())waitAtEdge(from);});
   });
  }
  function currentLocation(){
   const floor=parade.getBoundingClientRect(),cat=route.getBoundingClientRect();
   return {position:Math.max(0,Math.min(100,(cat.left-floor.left)/route.clientWidth*100)),lift:Math.max(0,floor.bottom-cat.bottom)};
  }
+ const lookingBack=()=>legType==='glance-back'||legType==='shake';
  function resizeRoute(){
   const nextWidth=route.clientWidth;
   const nextPatrolWidth=footerInner?Math.min(nextWidth,Math.max(1,footerInner.clientWidth-sprite.clientWidth)):nextWidth;
@@ -418,6 +461,8 @@ function connectPhoton(){
    const {position,lift}=currentLocation();
    const fitted=Math.max(trackEnd(-1,true),Math.min(trackEnd(1,true),position));
    if(legType==='sprint')escapeLeg(fitted,'sprint',undefined,lift);
+   else if(legType==='walk-home')walkHome(fitted);
+   else if((waitingAtEdge||lookingBack())&&Math.abs(fitted-position)>.001)waitAtEdge(fitted);
    else if(legType!=='leap'&&(toyMotion||legType==='walk'||Math.abs(fitted-position)>.001))settle(fitted);
   }
   watchPointer();
@@ -454,6 +499,9 @@ function connectPhoton(){
   const movedAhead=point&&lastThreat&&Math.abs(point.x-lastThreat.x)>sprite.clientWidth*.65;
   const mustLeap=ahead>2&&(newCourse||armed||movedAhead);
   if(!newCourse&&!mustLeap)return false;
+  waitingAtEdge=false;
+  homeSpot=null;
+  parkedPointer=null;
   if(newCourse)nextTurn=time+760;
   escapeDirection=farSide;
   lastThreat=point;
@@ -468,6 +516,10 @@ function connectPhoton(){
  }
  function checkProximity(point,time,touch=false){
   if(!movement)return false;
+  if(!touch&&parkedPointer){
+   if(Math.hypot(point.x-parkedPointer.x,point.y-parkedPointer.y)<4)return false;
+   parkedPointer=null;
+  }
   if(legType==='leap')return false;
   const box=sprite.getBoundingClientRect();
   const dx=point.x-box.left-box.width/2,dy=point.y-box.top-box.height/2;
@@ -476,7 +528,7 @@ function connectPhoton(){
   if(distance>1.65)armed=true;
   if(distance<=1&&(armed||touch||escapeDirection)&&time>=nextDodge){
    if(dodge(dx,point,time))armed=false;
-  }else if((legType==='glance-back'||legType==='shake')&&distance<=4&&!safeToRest()){
+  }else if(lookingBack()&&distance<=4&&!safeToRest()){
    dodge(dx,point,time);
   }
   if(start===end||Math.abs(dy)>ry+16)return false;
@@ -490,12 +542,16 @@ function connectPhoton(){
  }
  document.addEventListener('pointermove',event=>{
   if(event.pointerType==='touch')return;
+  if(waitingAtEdge&&visible&&!document.hidden&&(!pointer||event.clientX!==pointer.x||event.clientY!==pointer.y)){
+   movement.currentTime=0;
+   pose.currentTime=0;
+  }
   pointer={x:event.clientX,y:event.clientY};
   watchPointer();
  },{passive:true});
  window.addEventListener('scroll',watchPointer,{passive:true});
  document.addEventListener('pointerout',event=>{
-  if(!event.relatedTarget){pointer=null;lastThreat=null;armed=true;}
+  if(!event.relatedTarget){pointer=null;parkedPointer=null;lastThreat=null;armed=true;}
  },{passive:true});
  document.addEventListener('pointerdown',event=>{
   if(event.pointerType==='touch'&&visible&&!document.hidden){
