@@ -445,6 +445,7 @@ function connectPhoton(){
   const floor=parade.getBoundingClientRect(),cat=route.getBoundingClientRect();
   return {position:Math.max(0,Math.min(100,(cat.left-floor.left)/route.clientWidth*100)),lift:Math.max(0,floor.bottom-cat.bottom)};
  }
+ const lookingBack=()=>legType==='glance-back'||legType==='shake';
  function resizeRoute(){
   const nextWidth=route.clientWidth;
   const nextPatrolWidth=footerInner?Math.min(nextWidth,Math.max(1,footerInner.clientWidth-sprite.clientWidth)):nextWidth;
@@ -461,7 +462,7 @@ function connectPhoton(){
    const fitted=Math.max(trackEnd(-1,true),Math.min(trackEnd(1,true),position));
    if(legType==='sprint')escapeLeg(fitted,'sprint',undefined,lift);
    else if(legType==='walk-home')walkHome(fitted);
-   else if(waitingAtEdge&&Math.abs(fitted-position)>.001)waitAtEdge(fitted);
+   else if((waitingAtEdge||lookingBack())&&Math.abs(fitted-position)>.001)waitAtEdge(fitted);
    else if(legType!=='leap'&&(toyMotion||legType==='walk'||Math.abs(fitted-position)>.001))settle(fitted);
   }
   watchPointer();
@@ -527,7 +528,7 @@ function connectPhoton(){
   if(distance>1.65)armed=true;
   if(distance<=1&&(armed||touch||escapeDirection)&&time>=nextDodge){
    if(dodge(dx,point,time))armed=false;
-  }else if((legType==='glance-back'||legType==='shake')&&distance<=4&&!safeToRest()){
+  }else if(lookingBack()&&distance<=4&&!safeToRest()){
    dodge(dx,point,time);
   }
   if(start===end||Math.abs(dy)>ry+16)return false;
