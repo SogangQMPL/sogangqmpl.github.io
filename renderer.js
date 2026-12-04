@@ -112,6 +112,7 @@ function footer(data,page,edit) {
     <div class="container photon-house-floor"><div class="photon-cottage">
      <img class="photon-house" src="assets/mascot/v2/photon-cushion-cave.webp" width="504" height="291" alt="Photon is out. A cushioned cat cave and its lilac perch stand empty." loading="lazy" decoding="async">
      <span class="photon-house-eyes" aria-hidden="true"></span>
+     <span class="photon-swipe" aria-hidden="true"><span class="photon-swipe-paw"><i></i></span><span class="photon-swipe-marks"><i></i></span></span>
      <span class="photon-speech" aria-hidden="true" hidden></span>
      <span class="photon-zzz photon-house-zzz" aria-hidden="true">zzz</span>
     </div></div>
