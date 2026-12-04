@@ -107,8 +107,9 @@ function header(data,page,edit) {
 
 function footer(data,page,edit) {
  if(page==='404')return '';
- const mascot=page==='index'?`<template id="photon-template"><div class="container photon-parade" aria-hidden="true">
-    <div class="photon-track"><div class="photon-route"><span class="photon-sprite" style="background-image:url('assets/mascot/photon.webp')"></span></div></div>
+ const showMascot=!['people','students','research'].includes(page);
+ const mascot=showMascot?`<template id="photon-template"><div class="container photon-parade">
+    <div class="photon-track"><div class="photon-route"><button class="photon-sprite" type="button" aria-label="Make Photon run away" style="background-image:url('assets/mascot/photon.webp')"></button></div></div>
    </div></template>`:'';
  return `${mascot}<footer class="site-footer"><div class="container footer-inner"><div class="footer-contact"><span class="footer-affiliation"${edit('/site/affiliation','text','소속')}>${e(data.site.affiliation)}</span><a class="footer-address" href="join.html#top"${edit('/site/address','text','연구실 주소')}>${e(data.site.address)}</a></div><span class="copyright">© ${new Date().getUTCFullYear()} <span${edit('/site/group','text','연구 그룹명')}>${e(data.site.group)}</span></span></div></footer>`;
 }
@@ -269,14 +270,6 @@ const pageIntro = (title, description) => `<header class="page-intro"><h1>${titl
 function researchPage(data,page,edit) {
  const lookup=new Map(data.publications.map(p=>[p.id,p]));
  const areaIcon=r=>safeURL(r.icon)?`<img class="area-icon" src="${e(safeURL(r.icon))}" alt="" aria-hidden="true" width="80" height="80"${edit(edit.path('research',r)+'/icon','image','연구 분야 아이콘')}>`:'';
- const shortAreaTitles={'Quantum Information':'Quantum info','Solid-State Physics':'Solid-state','Semiconductor Devices':'Devices'};
- const areaLinks=data.research.map((area,index)=>{
-  const shortTitle=Object.hasOwn(shortAreaTitles,area.title)?shortAreaTitles[area.title]:area.title;
-  const number=String(index+1).padStart(2,'0');
-  const topics=(area.topics||[]).map((topic,topicIndex)=>`<li><a class="research-topic-link" href="#${e(topic.id)}" data-topic="${e(topic.id)}"><span class="research-topic-number" aria-hidden="true">${index+1}.${topicIndex+1}</span><span>${e(topic.title)}</span></a></li>`).join('');
-  const topicListID=`${area.id}-topic-navigation`;
-  return `<div class="research-jump-area" data-area="${e(area.id)}"><a class="research-area-link" href="#${e(area.id)}" data-area="${e(area.id)}" aria-label="${e(area.title)}"><span class="research-flag-number" aria-hidden="true">${number}</span><span class="research-jump-full">${e(area.title)}</span><span class="research-jump-short">${e(shortTitle)}</span></a>${topics?`<ul class="research-topic-links" id="${e(topicListID)}" aria-label="${e(area.title)} topics">${topics}</ul>`:''}</div>`;
- }).join('');
  const originalFigure=(image,path,legacy=false)=>{
   const src=safeURL(image.src);if(!src)return '';
   const fullSrc=safeURL(image.fullSrc)||src;
@@ -332,10 +325,7 @@ function researchPage(data,page,edit) {
    </article>`;
  };
  return `<main id="main" tabindex="-1" class="container page-layout research-page">${pageIntro('Research')}
-   <div class="research-layout">
-   ${areaLinks?`<nav class="research-jump" aria-label="2D Materials research areas"><span class="research-jump-label" aria-hidden="true">2D Materials</span>${areaLinks}</nav>`:''}
    <div class="research-groups"${edit.collection('/research','연구 분야')}>${data.research.map((r,i)=>{const path=edit.path('research',r);return `<section class="research-group" data-area="${e(r.id)}" id="${e(r.id)}" aria-labelledby="${e(r.id)}-title"${edit.item(path,'연구 분야')}><header class="theme-heading">${areaIcon(r)}<div class="theme-title"><span class="theme-number" aria-hidden="true">0${i+1}</span><h2 id="${e(r.id)}-title"${edit(path+'/title','text','연구 분야명')}>${e(r.title)}</h2></div><p${edit(path+'/summary','multiline','연구 분야 소개')}>${e(r.summary)}</p></header><div class="theme-content"><div class="research-topics"${edit.collection(path+'/topics','하위 연구 주제')}>${(r.topics||[]).map((t,j)=>topic(t,i,j)).join('')}</div></div></section>`;}).join('')}</div>
-   </div>
  </main>`;
 }
 
