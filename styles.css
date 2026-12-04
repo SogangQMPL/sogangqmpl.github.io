@@ -315,6 +315,50 @@ html:not(.nav-disclosures-ready) #main-nav .nav-item:is(:hover,:focus-within) .n
 .photon-parade:is([data-action="nap"],[data-action="dream"])[data-house-stage="inside"] .photon-house-zzz,
 .photon-parade:is([data-action="nap"],[data-action="dream"]):not([data-house-stage="inside"]) .photon-outdoor-zzz{display:block}
 .photon-parade[data-house-stage="inside"][data-action="nap"] .photon-house-eyes{animation:none;transform:translateX(-50%) scaleY(.19)}
+.photon-swipe{
+ display:none;position:absolute;left:var(--door-center);top:52%;width:33%;height:22%;
+ transform-origin:0 50%;pointer-events:none;z-index:1;
+}
+.photon-parade[data-house-stage="inside"][data-house-swipe] .photon-swipe{display:block}
+.photon-parade[data-house-swipe="left"] .photon-swipe{transform:scaleX(-1)}
+.photon-parade[data-house-swipe] .photon-house-zzz{visibility:hidden}
+.photon-parade[data-house-stage="inside"][data-house-swipe] .photon-house-eyes{animation:none;transform:translateX(-50%)}
+.photon-swipe-paw{
+ position:absolute;left:0;top:14%;width:71%;height:66%;box-sizing:border-box;
+ border:1.5px solid #211439;border-radius:65% 46% 42% 54%;
+ background:linear-gradient(172deg,#6750a2 5%,#473479 48%,#342255 88%);
+ transform-origin:8% 60%;animation:photon-swipe-paw .54s both;
+}
+.photon-swipe-paw i{
+ position:absolute;right:-15%;top:-12%;width:48%;height:115%;
+ border:1.5px solid #211439;border-left:0;border-radius:36% 63% 46% 34%;
+ background:radial-gradient(ellipse at 72% 46%,#7ed5d0 0 10%,transparent 13%),#5e4595;
+}
+.photon-swipe-paw i::after{
+ content:"";position:absolute;right:-3px;top:17%;height:2px;width:5px;
+ border-radius:0 90% 90% 0;background:#f6f0ff;box-shadow:-1px 3px 0 #e2dbf1;
+}
+.photon-swipe-marks{
+ position:absolute;left:81%;top:0;width:15%;height:120%;
+ transform:rotate(29deg);animation:photon-swipe-traces .54s both;
+}
+.photon-swipe-marks::before,.photon-swipe-marks::after,.photon-swipe-marks i{
+ content:"";position:absolute;inset:0;border-right:1.5px solid #a6e6e5;
+ border-radius:0 100% 70% 0;filter:drop-shadow(0 0 .6px #39285c);
+}
+.photon-swipe-marks::before{transform:translate(-4px,1px) scaleY(.75)}
+.photon-swipe-marks::after{transform:translate(4px,-1px) scaleY(.8)}
+@keyframes photon-swipe-paw{
+ 0%,100%{opacity:0;transform:translateX(-28%) rotate(-38deg) scaleX(.4)}
+ 18%{opacity:1;transform:translateX(-8%) rotate(-29deg) scaleX(.66)}
+ 38%{opacity:1;transform:translateX(7%) rotate(-9deg)}
+ 55%{opacity:1;transform:translateX(3%) rotate(19deg)}
+ 82%{opacity:0;transform:translateX(-12%) rotate(9deg) scaleX(.55)}
+}
+@keyframes photon-swipe-traces{0%,26%,78%,100%{opacity:0}40%,51%{opacity:1}}
+@media(prefers-reduced-motion:reduce){
+ .photon-swipe-paw{animation-name:photon-swipe-traces}
+}
 .photon-track{position:absolute;inset:-128px 0 0;overflow:hidden;pointer-events:none}
 .photon-route{position:absolute;inset:auto var(--photon-width) 0 0;height:var(--photon-height);transform:translateX(4%)}
 /* Offset the sprite sheet's three transparent pixels below the standing pose. */

@@ -150,6 +150,7 @@ function connectPhoton(){
  const track=template.content.firstElementChild;
  const route=track.querySelector('.photon-route');
  const sprite=track.querySelector('.photon-sprite');
+ const outdoorLabel=sprite.ariaLabel||'Make Photon run away';
  const art=sprite.querySelector('.photon-art');
  const toy=track.querySelector('.photon-toy');
  const speech=parade.querySelector('.photon-speech');
@@ -224,17 +225,21 @@ function connectPhoton(){
  let speechMotion=null,chaseCount=0,lastChaseAt=-Infinity,lastChasePoint=null,movedAway=true;
  let calmClock=null;
  let refuge=null;
+ let doorHover=false,mergeDoorPress=false,previousDoorGesture=-Infinity,nextSwipe=0;
+ let swipeClock=null,afterSwipe=null;
  let escapeDirection=0,nextTurn=0;
  let waitingAtEdge=false,afterWalkHome=null,parkedPointer=null,restsUntilHouse=1;
  let nextVisitIsPerch=true;
  let visible=typeof IntersectionObserver!=='function';
  function watchPointer(){
   if(refuge){releaseRefugeWhenSafe();return;}
+  if(parade.dataset.houseStage==='inside')return;
   if(!pointerFrame&&pointer&&visible&&!document.hidden)pointerFrame=requestAnimationFrame(samplePointer);
  }
  function syncPlayback(){
   if(!movement)return;
   const playing=visible&&!document.hidden;
+  if(!playing)resetDoorGestures();
   if(calmClock){if(playing)calmClock.play();else calmClock.pause();}
   if(speechMotion){if(playing)speechMotion.play();else speechMotion.pause();}
   parade.toggleAttribute('data-playing',playing);
@@ -336,31 +341,35 @@ function connectPhoton(){
   const point=(x,y)=>`${x.toFixed(2)}px ${y.toFixed(2)}px`;
   const arch=doorway.map(([x,y])=>point(localX(x/504),localY(y/291)));
   const doorX=localX(doorCenter);
-  const reach=Math.abs(visit.door-visit.porch)*width/100+sprite.clientWidth*1.3;
   function clip(depth){
-   // The arch never changes size. The second contour exposes the part of the cat still on the porch.
-   const edge=doorX+visit.side*(2*depth-1)*reach;
+   // Join the open porch to the fixed doorway. Only the part crossing the fabric rim is occluded.
+   const nearRim=localX((visit.side<0?53:259)/504);
+   const openPorch=doorX-visit.side*sprite.clientWidth*.8;
+   const edge=openPorch+(nearRim-openPorch)*depth;
    const left=visit.side<0?-sprite.clientWidth:edge,right=visit.side<0?edge:lane.width+sprite.clientWidth;
-   const bottom=lane.height+sprite.clientHeight;
+   const bottom=lane.height;
    const porch=[point(left,0),point(right,0),point(right,bottom),point(left,bottom)];
    return `polygon(${[...arch,arch[0],...porch,porch[0],arch[0]].join(',')})`;
   }
-  const beats=inside?[[0,1],[1,1]]:exiting?[[0,1],[.18,.91],[.45,.62],[.76,.26],[1,0]]:visit.shelterEntry?[[0,0],[1,1]]:visit.entry.beats;
+  const beats=inside?[[0,1],[1,1]]:exiting?[[0,1],[.18,.91],[.45,.62],[.76,.26],[1,0]]:visit.shelterEntry?[[0,0],[.47,.47],[1,1]]:visit.entry.beats;
   const path=[],depth=[],mask=[];
   for(const [offset,towardDoor,hop=0] of beats){
    const indoors=Math.max(0,Math.min(1,(towardDoor-.22)/.78));
    const x=visit.porch+(visit.door-visit.porch)*towardDoor;
    path.push({offset,transform:translation(x,hop*illustration.height)});
-   // Slip behind the fabric rim and lower the head behind the cushion at full sprite size.
+   // Walk behind the far side of the opening at floor level. The cushion stays in front of the paws.
    const tuck=Math.max(0,(towardDoor-.47)/.53);
-   const sideways=-visit.side*illustration.width*.21*tuck;
-   depth.push({offset,transform:`translate(calc(var(--photon-facing,1) * ${sideways}px), ${sprite.clientHeight*1.16*tuck}px)`,filter:`brightness(${1-.24*indoors})`});
+   const sideways=-visit.side*(illustration.width*.21+sprite.clientWidth*.75)*tuck;
+   depth.push({offset,transform:`translateX(calc(var(--photon-facing,1) * ${sideways}px))`,filter:`brightness(${1-.24*indoors})`});
    mask.push({offset,clipPath:clip(indoors)});
   }
   return {from,to,path,depth,mask};
  }
  function leaveHouseVisit(){
   if(!houseVisit)return false;
+  afterSwipe=null;
+  resetDoorGestures();
+  sprite.ariaLabel=outdoorLabel;
   houseVisit=null;
   delete parade.dataset.houseStage;
   delete parade.dataset.houseEntrance;
@@ -398,11 +407,22 @@ function connectPhoton(){
   houseVisit=visit;
   if(name)parade.dataset.houseEntrance=name;
   function phase(stage){
+   if(stage==='inside'&&parade.dataset.houseStage!=='inside'){
+    // Arriving under a parked cursor is not a fresh approach.
+    sprite.ariaLabel="Knock twice on Photon's door for a paw swipe";
+    doorHover=Boolean(pointer&&atDoorOpening(pointer));
+    mergeDoorPress=false;
+   }
+   if(stage!=='inside'&&parade.dataset.houseStage==='inside'){
+    sprite.ariaLabel=outdoorLabel;
+    resetDoorGestures();
+   }
    parade.dataset.houseStage=stage;
    return houseGeometry(visit);
   }
   function cross(stage){
    const exiting=stage==='exit';
+   if(exiting&&swipeClock){afterSwipe=()=>cross(stage);return;}
    if(refuge)parade.dataset.refuge=stage;
    direction=exiting?visit.side:-visit.side;
    const layout=phase(stage);
@@ -764,6 +784,50 @@ function connectPhoton(){
   const dy=(point.y-box.top-box.height*.64)/(sprite.clientHeight*.77);
   return dx*dx+dy*dy<=1;
  }
+ function atDoorOpening(point,margin=0){
+  const box=house.getBoundingClientRect();
+  const dx=(point.x-box.left-box.width*doorCenter)/(Math.max(19,box.width*.21)+margin);
+  const dy=(point.y-box.top-box.height*.52)/(Math.max(17,box.height*.19)+margin);
+  return dx*dx+dy*dy<=1;
+ }
+ function finishSwipe(){
+  if(!swipeClock)return;
+  swipeClock.onfinish=null;
+  swipeClock.cancel();
+  swipeClock=null;
+  delete parade.dataset.houseSwipe;
+  const resume=afterSwipe;
+  afterSwipe=null;
+  if(resume)resume();
+ }
+ function resetDoorGestures(){
+  doorHover=false;
+  mergeDoorPress=false;
+  previousDoorGesture=-Infinity;
+  nextSwipe=0;
+  finishSwipe();
+ }
+ function doorGesture(point,time){
+  if(time<nextSwipe)return;
+  if(time-previousDoorGesture>5000){previousDoorGesture=time;return;}
+  previousDoorGesture=-Infinity;
+  nextSwipe=time+1400;
+  const box=house.getBoundingClientRect();
+  parade.dataset.houseSwipe=point&&point.x<box.left+box.width*doorCenter?'left':'right';
+  swipeClock=house.animate([{},{}],{duration:550});
+  swipeClock.onfinish=finishSwipe;
+ }
+ function moveAtDoor(point,previous){
+  if(!visible||document.hidden||parade.dataset.houseStage!=='inside')return;
+  if(doorHover){
+   if(!atDoorOpening(point,10)){doorHover=false;mergeDoorPress=false;}
+  }else if(atDoorOpening(point)){
+   doorHover=true;
+   if(previous&&atDoorOpening(previous))return;
+   mergeDoorPress=true;
+   doorGesture(point,point.movedAt);
+  }
+ }
  function releaseRefugeWhenSafe(){
   if(!visible||document.hidden)return;
   if(parade.dataset.refuge==='exit'&&nearDoor(pointer)){
@@ -872,7 +936,7 @@ function connectPhoton(){
   return true;
  }
  function dodge(pointerOffset,point=null,time=performance.now(),input){
-  if(!movement||refuge)return false;
+  if(!movement||refuge||parade.dataset.houseStage==='inside')return false;
   const {position,lift}=currentLocation();
   if(chaseCount===2&&countChase(input,point,time)){
    takeRefuge(position,lift);
@@ -913,7 +977,7 @@ function connectPhoton(){
   return true;
  }
  function checkProximity(point,time,touch=false){
-  if(!movement||refuge)return false;
+  if(!movement||refuge||parade.dataset.houseStage==='inside')return false;
   if(!touch&&parkedPointer){
    if(Math.hypot(point.x-parkedPointer.x,point.y-parkedPointer.y)<4)return false;
    parkedPointer=null;
@@ -948,29 +1012,52 @@ function connectPhoton(){
    pose.currentTime=0;
   }
   if(!pointer||event.clientX!==pointer.x||event.clientY!==pointer.y){
+   const previous=pointer;
    pointer={x:event.clientX,y:event.clientY,movedAt:performance.now()};
+   moveAtDoor(pointer,previous);
    if(!movedAway&&lastChasePoint&&Math.hypot(pointer.x-lastChasePoint.x,pointer.y-lastChasePoint.y)>sprite.clientWidth*.75)movedAway=true;
   }
   watchPointer();
  },{passive:true});
  window.addEventListener('scroll',watchPointer,{passive:true});
  document.addEventListener('pointerout',event=>{
+  // Lifting a finger ends its pointer, even when the next tap will land on the same doorway.
+  if(event.pointerType==='touch')return;
   if(!event.relatedTarget){
+   resetDoorGestures();
    pointer=null;parkedPointer=null;lastThreat=null;armed=true;
    if(refuge)releaseRefugeWhenSafe();
   }
  },{passive:true});
  document.addEventListener('pointerdown',event=>{
-  if(event.pointerType==='touch'&&visible&&!document.hidden){
-   pointer=null;
-   const point={x:event.clientX,y:event.clientY};
-   if(refuge?.rest&&nearDoor(point)){refuge.rest();return;}
+  if(!visible||document.hidden||event.isPrimary===false||(event.button!==undefined&&event.button!==0))return;
+  const point={x:event.clientX,y:event.clientY};
+  const touch=event.pointerType==='touch';
+  if(touch)pointer=null;
+  if(parade.dataset.houseStage==='inside'){
+   if(atDoorOpening(point)){
+    const time=performance.now();
+    if(!touch)doorHover=true;
+    if(!touch&&mergeDoorPress){
+     mergeDoorPress=false;
+     if(time>=nextSwipe)previousDoorGesture=time;
+    }else doorGesture(point,time);
+   }
+   if(touch&&refuge?.rest&&nearDoor(point)){afterSwipe=null;refuge.rest();}
+   return;
+  }
+  if(touch){
    if(refuge&&parade.dataset.refuge==='exit'&&nearDoor(point)){houseVisit.hide(currentLocation().position);return;}
    checkProximity(point,performance.now(),true);
   }
  },{passive:true});
+ sprite.addEventListener('keydown',event=>{
+  if(event.repeat&&parade.dataset.houseStage==='inside'&&(event.key==='Enter'||event.key===' '))event.preventDefault();
+ });
  sprite.addEventListener('click',event=>{
-  if(event.detail===0)dodge(direction,null,performance.now(),'key');
+  if(event.detail!==0||!visible||document.hidden)return;
+  if(parade.dataset.houseStage==='inside')doorGesture(null,performance.now());
+  else dodge(direction,null,performance.now(),'key');
  });
  resizeRoute();
  if(typeof ResizeObserver==='function'){
