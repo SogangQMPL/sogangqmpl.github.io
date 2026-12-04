@@ -152,12 +152,15 @@ function connectPhoton(){
  const sprite=track.querySelector('.photon-sprite');
  const art=sprite.querySelector('.photon-art');
  const toy=track.querySelector('.photon-toy');
- const footerInner=parade.nextElementSibling?.querySelector('.footer-inner');
- if(Math.random()>=0.5||typeof art?.animate!=='function'){
+ const visiting=Math.random()<.5;
+ const house=parade.querySelector('.photon-house');
+ const houseFloor=house.parentElement;
+ parade.style.setProperty('--house-position',String(.06+Math.random()*.88));
+ if(!visiting||typeof art?.animate!=='function'){
   template.remove();
   return;
  }
- parade.querySelector('.photon-house').alt="Photon's cat house.";
+ house.alt="Photon's cat house.";
  template.replaceWith(track);
 
  // Sprite-sheet rows are registered to the same baseline in both directions.
@@ -204,11 +207,12 @@ function connectPhoton(){
  const chooseToy=shuffledChoice(['catch','miss','nudge']);
  let untilToy=Math.random()<.45?0:1;
 
- let width=0,patrolWidth=0,direction=1,start=4,end=4;
- let movement,pose,toyMotion,legType;
+ let width=0,houseFloorWidth=0,direction=1,start=4,end=4;
+ let movement,pose,toyMotion,houseDepth,houseMask,legType;
+ let houseVisit=null;
  let pointer=null,pointerFrame=0,armed=true,nextDodge=0,lastThreat=null;
  let escapeDirection=0,nextTurn=0;
- let waitingAtEdge=false,homeSpot=null,parkedPointer=null;
+ let waitingAtEdge=false,afterWalkHome=null,parkedPointer=null,restsUntilHouse=0;
  let visible=typeof IntersectionObserver!=='function';
  function watchPointer(){
   if(!pointerFrame&&pointer&&visible&&!document.hidden)pointerFrame=requestAnimationFrame(samplePointer);
@@ -216,7 +220,7 @@ function connectPhoton(){
  function syncPlayback(){
   if(!movement)return;
   const playing=visible&&!document.hidden;
-  for(const animation of [movement,pose,toyMotion].filter(Boolean)){
+  for(const animation of [movement,pose,toyMotion,houseDepth,houseMask].filter(Boolean)){
    if(playing)animation.play();
    else animation.pause();
   }
@@ -244,6 +248,8 @@ function connectPhoton(){
    movement.cancel();
    pose.cancel();
    toyMotion?.cancel();
+   houseDepth?.cancel();
+   houseMask?.cancel();
   }
   start=from;
   end=to;
@@ -259,6 +265,8 @@ function connectPhoton(){
   pose=art.animate(options.frames||reactionFrames[action]||behaviorFrames[action],{duration:options.cycle||duration,iterations:options.loops||1,fill:'both'});
   toy.hidden=!options.ball;
   toyMotion=options.ball?toy.animate(options.ball,{duration,fill:'both'}):null;
+  houseDepth=options.depth?sprite.animate(options.depth,{duration,fill:'both'}):null;
+  houseMask=options.mask?track.animate(options.mask,{duration,fill:'both'}):null;
   movement.onfinish=onfinish;
   syncPlayback();
  }
@@ -275,14 +283,150 @@ function connectPhoton(){
   const stages=available.map(([name,cycle,loops=1])=>[name,position,cycle*loops,{cycle,loops}]);
   playSequence(position,stages,onfinish);
  }
- function trackEnd(side,escaping=false){
+ // Threshold beats give time, distance toward the door, and optional jump height in house heights.
+ const entrances={
+  sniff:{pose:'sniff',fallback:'look',pause:1250,gait:'stalk',duration:1550,beats:[[0,0],[.32,.28],[.52,.32],[.76,.72],[1,1]]},
+  listen:{pose:'listen',fallback:'sit',pause:1450,gait:'walk',duration:1220,beats:[[0,0],[.24,.08],[.42,.08],[.73,.62],[1,1]]},
+  stretch:{pose:'stretch',pause:1620,gait:'walk',duration:1650,beats:[[0,0],[.25,.12],[.66,.74],[1,1]]},
+  crouch:{pose:'loaf',pause:980,gait:'stalk',duration:1870,beats:[[0,0],[.22,.21],[.41,.22],[.68,.57],[.79,.58],[1,1]]},
+  hop:{pose:'stalk',pause:790,gait:'pounce',duration:900,beats:[[0,0],[.14,.05],[.40,.36,.22],[.57,.72,.18],[.78,.94,.03],[1,1]]},
+  peek:{pose:'tilt',fallback:'look',pause:1150,gait:'stalk',duration:1780,beats:[[0,0],[.30,.69],[.46,.69],[.61,.43],[.74,.45],[1,1]]},
+  'look-back':{pose:'glance-back',fallback:'groom',pause:1350,gait:'walk',duration:1040,beats:[[0,0],[.26,.10],[.47,.42],[.68,.73],[1,1]]},
+  knead:{pose:'knead',fallback:'wash',pause:1750,gait:'walk',duration:1510,beats:[[0,0],[.26,.28,.035],[.4,.36],[.67,.67,.04],[.8,.78],[1,1]]},
+ };
+ const chooseEntrance=shuffledChoice(Object.keys(entrances));
+ // The arched opening and front edge of the cushion in the 256×187 house illustration.
+ const doorway=[[.164,.897],[.151,.758],[.155,.605],[.179,.494],[.224,.419],[.289,.369],[.354,.347],[.412,.348],[.475,.372],[.532,.419],[.582,.5],[.616,.61],[.624,.746],[.611,.897]];
+ function houseGeometry(visit){
+  const stage=parade.dataset.houseStage;
+  const inside=stage==='inside',exiting=stage==='exit';
+  const from=inside||exiting?visit.door:visit.porch;
+  const to=stage==='enter'||inside?visit.door:visit.porch;
+  if(stage==='approach')return {from,to,path:[{transform:translation(from)},{transform:translation(to)}]};
+  const illustration=house.getBoundingClientRect(),lane=track.getBoundingClientRect();
+  const bed=illustration.height*.145;
+  const small=Math.min(.72,Math.max(.30,illustration.width*.39/sprite.clientWidth));
+  const opening=Math.max(1,illustration.width*.46);
+  const clearance=(Math.abs(visit.door-visit.porch)*width/100+sprite.clientWidth)*2/opening;
+  function clip(depth){
+   const outside=1-depth,scaleX=1+outside*clearance,scaleY=1+outside*4;
+   const points=doorway.map(([x,y])=>{
+    const px=illustration.left-lane.left+illustration.width*(.39+(x-.39)*scaleX);
+    const py=illustration.top-lane.top+illustration.height*(.76+(y-.76)*scaleY);
+    return `${px.toFixed(2)}px ${py.toFixed(2)}px`;
+   });
+   return `polygon(${points.join(',')})`;
+  }
+  const beats=inside?[[0,1],[1,1]]:exiting?[[0,1],[.18,.91],[.45,.62],[.76,.26],[1,0]]:visit.entry.beats;
+  const path=[],depth=[],mask=[];
+  for(const [offset,towardDoor,hop=0] of beats){
+   const indoors=Math.max(0,Math.min(1,(towardDoor-.22)/.78));
+   const x=visit.porch+(visit.door-visit.porch)*towardDoor;
+   path.push({offset,transform:translation(x,hop*illustration.height)});
+   const y=sprite.clientWidth*3/96-bed*indoors,scale=1-(1-small)*indoors;
+   depth.push({offset,transformOrigin:'50% 97.115%',transform:`translateY(${y}px) scale(${scale})`,filter:`brightness(${1-.12*indoors})`});
+   mask.push({offset,clipPath:clip(indoors)});
+  }
+  return {from,to,path,depth,mask};
+ }
+ function leaveHouseVisit(){
+  if(!houseVisit)return false;
+  houseVisit=null;
+  delete parade.dataset.houseStage;
+  delete parade.dataset.houseEntrance;
+  movement.onfinish=null;
+  houseDepth?.cancel();
+  houseMask?.cancel();
+  houseDepth=null;
+  houseMask=null;
+  return true;
+ }
+ function resizeHouseVisit(){
+  if(!houseVisit)return false;
+  const visit=houseVisit;
+  visit.door=doorSpot();
+  visit.porch=yardSpot(visit.door+visit.side);
+  visit.side=Math.sign(visit.porch-visit.door)||visit.side;
+  direction=parade.dataset.houseStage==='exit'?visit.side:-visit.side;
+  sprite.classList.toggle('photon-facing-left',sprite.classList.contains('photon-acting')&&direction<0);
+  if(legType==='walk')pose.effect.setKeyframes(direction>0?rightFrames:leftFrames);
+  const layout=houseGeometry(visit);
+  start=layout.from;
+  end=layout.to;
+  movement.effect.setKeyframes(layout.path);
+  houseDepth?.effect.setKeyframes(layout.depth);
+  houseMask?.effect.setKeyframes(layout.mask);
+  return true;
+ }
+ function visitHouse(position,onexit){
+  if(houseVisit)leaveHouseVisit();
+  const name=chooseEntrance(),entry=entrances[name],door=doorSpot();
+  const side=Math.sign(position-door)||(door<50?1:-1);
+  const visit={entry,door,porch:position,side};
+  houseVisit=visit;
+  parade.dataset.houseEntrance=name;
+  function phase(stage){
+   parade.dataset.houseStage=stage;
+   return houseGeometry(visit);
+  }
+  function cross(stage){
+   const exiting=stage==='exit';
+   direction=exiting?visit.side:-visit.side;
+   const layout=phase(stage);
+   const gait=exiting||!behaviorsReady?'walk':entry.gait;
+   const walking=gait==='walk';
+   const frames=walking?(direction>0?rightFrames:leftFrames):behaviorFrames[gait];
+   const duration=exiting?1350:entry.duration;
+   playSegment(gait,layout.from,layout.to,duration,{...layout,frames,cycle:walking?960:duration,loops:walking?Infinity:1},()=>{
+    if(exiting){
+     const porch=visit.porch;
+     leaveHouseVisit();
+     onexit(porch);
+    }else{
+     visit.porch=yardSpot(visit.door+visit.side);
+     visit.side=Math.sign(visit.porch-visit.door)||visit.side;
+     const bed=phase('inside');
+     const sleepy=Math.random()<.7;
+     restAt(visit.door,sleepy?'nap':'loaf',between(32000,66000),()=>{
+      if(sleepy&&behaviorsReady){
+       playSegment('wake',visit.door,visit.door,1250,houseGeometry(visit),()=>cross('exit'));
+      }else cross('exit');
+     },bed);
+    }
+   });
+  }
+  direction=-side;
+  const porch=phase('approach');
+  const preparation=!behaviorsReady?'sit':!reactionsReady&&entry.fallback?entry.fallback:entry.pose;
+  const options=behaviorsReady?porch:{...porch,base:true,frames:[frame(0,0,0),frame(0,0,1)]};
+  playSegment(preparation,position,position,entry.pause,options,()=>cross('enter'));
+ }
+ function trackEnd(side){
   // The 144px art cell extends a quarter of the 96px hitbox on each side.
-  const artInset=sprite.clientWidth/4;
-  const margin=escaping?artInset:(width-patrolWidth)/2+Math.max(patrolWidth*.04,artInset);
-  const inset=Math.min(49,margin/width*100);
+  const inset=Math.min(49,sprite.clientWidth/4/width*100);
   return side>0?100-inset:inset;
  }
- function restAt(position,action,duration,onfinish){
+ function onTrack(position){
+  return Math.max(trackEnd(-1),Math.min(trackEnd(1),position));
+ }
+ function doorSpot(){
+  const box=house.getBoundingClientRect();
+  // The arch is left of center in the three-quarter view of the house.
+  const x=box.left-parade.getBoundingClientRect().left+box.width*.39;
+  return onTrack((x-sprite.clientWidth/2)*100/width);
+ }
+ function yardSpot(position){
+  const door=doorSpot(),side=position<door?-1:1;
+  const houseWidth=house.getBoundingClientRect().width;
+  const gap=(houseWidth*(side<0?.39:.61)+sprite.clientWidth*.50)*100/width;
+  const target=onTrack(door+side*gap);
+  return Math.abs(target-door)>=gap*.75?target:onTrack(door-side*gap);
+ }
+ function outsideRestArea(position){
+  const distance=Math.abs(position-doorSpot())*width/100;
+  return distance>sprite.clientWidth*1.8||distance<sprite.clientWidth*.65;
+ }
+ function restAt(position,action,duration,onfinish,options={}){
   // Long holds share one native timeline with a few short blinks or breaths. No idle JavaScript clock is needed.
   const base=!behaviorsReady;
   if(base)action='sit';
@@ -294,9 +438,13 @@ function connectPhoton(){
    columns.forEach((column,i)=>frames.push(frame(column,row,(at+gesture*i/(columns.length-1))/duration,rows)));
   }
   frames.push(frame(0,row,1,rows));
-  playSegment(action,position,position,duration,{frames,base},()=>onfinish(position));
+  playSegment(action,position,position,duration,{...options,frames,base},()=>onfinish(position));
  }
  function settle(position,preferred){
+  if(outsideRestArea(position)&&Math.abs(yardSpot(position)-position)*width/100>2){
+   walkHome(position,porch=>settle(porch,preferred));
+   return;
+  }
   const action=preferred||(Math.random()<.56?'loaf':'sit'),asleep=action==='nap';
   restAt(position,action,asleep?between(52000,95000):between(24000,49000),()=>{
    if(!behaviorsReady){settle(position);return;}
@@ -308,9 +456,7 @@ function connectPhoton(){
   });
  }
  function activityEnd(side){
-  if(homeSpot===null)return trackEnd(side,true);
-  const reach=Math.min(17,sprite.clientWidth*2.5/width*100);
-  return Math.max(27,Math.min(73,homeSpot+side*reach));
+  return onTrack(doorSpot()+side*sprite.clientWidth*2.7/width*100);
  }
  function faceOpenSpace(position,needed){
   const ahead=Math.abs(activityEnd(direction)-position),behind=Math.abs(activityEnd(-direction)-position);
@@ -365,6 +511,12 @@ function connectPhoton(){
   playSequence(position,stages,settle);
  }
  function beginActivity(position){
+  if(restsUntilHouse===0){
+   restsUntilHouse=Math.random()<.65?1:2;
+   visitHouse(position,settle);
+   return;
+  }
+  restsUntilHouse--;
   if(untilToy===0){
    untilToy=Math.random()<.65?1:2;
    playToy(position);
@@ -387,17 +539,20 @@ function connectPhoton(){
    playPoses(position,activities[name],settle);
   }
  }
- function walkHome(position){
-  const target=homeSpot;
+ function walkHome(position,onArrival){
+  afterWalkHome=onArrival;
+  const target=yardSpot(position);
   direction=target>=position?1:-1;
   const speed=Math.max(36,Math.min(80,width*.085));
   const duration=Math.max(1,Math.abs(target-position)*width/100/speed*1000);
-  playSegment('walk-home',position,target,duration,{frames:direction>0?rightFrames:leftFrames,cycle:1200,loops:Infinity},()=>{
-   restAt(target,'loaf',between(4500,8000),()=>{
-    untilToy=0;
-    if(behaviorsReady)beginActivity(target);
-    else settle(target);
-   });
+  playSegment('walk-home',position,target,duration,{frames:direction>0?rightFrames:leftFrames,cycle:1200,loops:Infinity},()=>onArrival(target));
+ }
+ function playAfterEscape(position){
+  restAt(position,'loaf',between(4500,8000),()=>{
+   untilToy=0;
+   restsUntilHouse=1;
+   if(behaviorsReady)beginActivity(position);
+   else settle(position);
   });
  }
  function waitAtEdge(position){
@@ -408,23 +563,13 @@ function connectPhoton(){
    lastThreat=null;
    // A cat coming back of its own accord can pass a still cursor. A fresh approach can startle it again.
    parkedPointer=pointer;
-   let target=between(44,56);
-   if(pointer){
-    const box=sprite.getBoundingClientRect();
-    if(Math.abs(pointer.y-box.top-box.height/2)<box.height/2+24){
-     const cursor=(pointer.x-parade.getBoundingClientRect().left-box.width/2)/width*100;
-     const clearance=(box.width/2+44)/width*100;
-     if(Math.abs(cursor-target)<clearance)target=cursor+(position<50?-clearance:clearance);
-    }
-   }
-   homeSpot=Math.max(34,Math.min(66,target));
-   walkHome(position);
+   walkHome(position,playAfterEscape);
   });
  }
  function escapeLeg(position,action,landing,initialLift=0){
   const leaping=action==='leap';
   direction=escapeDirection;
-  const target=leaping?landing:trackEnd(direction,true);
+  const target=leaping?landing:trackEnd(direction);
   const distance=Math.abs(target-position)/100*width;
   const duration=leaping?600:Math.max(1,distance/280*1000);
   let path;
@@ -450,22 +595,25 @@ function connectPhoton(){
  const lookingBack=()=>legType==='glance-back'||legType==='shake';
  function resizeRoute(){
   const nextWidth=route.clientWidth;
-  const nextPatrolWidth=footerInner?Math.min(nextWidth,Math.max(1,footerInner.clientWidth-sprite.clientWidth)):nextWidth;
-  if(!nextWidth||(nextWidth===width&&nextPatrolWidth===patrolWidth))return;
+  const nextFloorWidth=houseFloor.clientWidth;
+  if(!nextWidth||(nextWidth===width&&nextFloorWidth===houseFloorWidth))return;
   width=nextWidth;
-  patrolWidth=nextPatrolWidth;
+  houseFloorWidth=nextFloorWidth;
   if(!movement){
-   const left=trackEnd(-1),right=trackEnd(1);
-   const position=left+(right-left)*between(.12,.88);
-   direction=position<50?1:-1;
-   settle(position);
+   const position=yardSpot(Math.random()<.5?0:100);
+   direction=position<doorSpot()?1:-1;
+   restAt(position,'sit',between(8000,15000),()=>{
+    if(behaviorsReady)beginActivity(position);
+    else settle(position);
+   });
   }else{
    const {position,lift}=currentLocation();
-   const fitted=Math.max(trackEnd(-1,true),Math.min(trackEnd(1,true),position));
+   const fitted=onTrack(position);
+   if(resizeHouseVisit(fitted))return;
    if(legType==='sprint')escapeLeg(fitted,'sprint',undefined,lift);
-   else if(legType==='walk-home')walkHome(fitted);
+   else if(legType==='walk-home')walkHome(fitted,afterWalkHome);
    else if((waitingAtEdge||lookingBack())&&Math.abs(fitted-position)>.001)waitAtEdge(fitted);
-   else if(legType!=='leap'&&(toyMotion||legType==='walk'||Math.abs(fitted-position)>.001))settle(fitted);
+   else if(!waitingAtEdge&&!lookingBack()&&legType!=='leap'&&(toyMotion||legType==='walk'||Math.abs(fitted-position)>.001||outsideRestArea(fitted)))settle(fitted);
   }
   watchPointer();
  }
@@ -487,8 +635,8 @@ function connectPhoton(){
   if(!movement||legType==='leap')return false;
   const {position,lift}=currentLocation();
   const threatX=position*width/100+pointerOffset;
-  const leftDistance=Math.abs(threatX-trackEnd(-1,true)*width/100);
-  const rightDistance=Math.abs(threatX-trackEnd(1,true)*width/100);
+  const leftDistance=Math.abs(threatX-trackEnd(-1)*width/100);
+  const rightDistance=Math.abs(threatX-trackEnd(1)*width/100);
   const advantage=rightDistance-leftDistance;
   let farSide=Math.abs(advantage)<1?(pointerOffset<0?1:-1):Math.sign(advantage);
   if(escapeDirection&&farSide!==escapeDirection){
@@ -502,13 +650,13 @@ function connectPhoton(){
   const mustLeap=ahead>2&&(newCourse||armed||movedAhead);
   if(!newCourse&&!mustLeap)return false;
   waitingAtEdge=false;
-  homeSpot=null;
+  leaveHouseVisit();
   parkedPointer=null;
   if(newCourse)nextTurn=time+760;
   escapeDirection=farSide;
   lastThreat=point;
   nextDodge=time+320;
-  const runway=Math.abs(trackEnd(farSide,true)-position)*width/100;
+  const runway=Math.abs(trackEnd(farSide)-position)*width/100;
   if(mustLeap&&runway>ahead+sprite.clientWidth*.35){
    const distance=Math.min(runway*.88,Math.max(sprite.clientWidth*2.2,ahead+sprite.clientWidth/2+35));
    const landing=position+farSide*distance/width*100;
@@ -568,7 +716,7 @@ function connectPhoton(){
  if(typeof ResizeObserver==='function'){
   const observer=new ResizeObserver(resizeRoute);
   observer.observe(route);
-  if(footerInner)observer.observe(footerInner);
+  observer.observe(houseFloor);
  }
  else window.addEventListener('resize',resizeRoute);
  document.addEventListener('visibilitychange',syncPlayback);
