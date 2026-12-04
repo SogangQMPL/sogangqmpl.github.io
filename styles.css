@@ -294,8 +294,11 @@ html:not(.nav-disclosures-ready) #main-nav .nav-item:is(:hover,:focus-within) .n
 .home-hero-figure:after{content:'';position:absolute;inset:0;box-shadow:inset 0 0 24px 16px #fff;pointer-events:none}
 .photon-parade{--photon-width:62px;--photon-height:calc(var(--photon-width) * 13 / 12);position:relative;height:var(--photon-height);flex-shrink:0;margin-block-start:var(--layout-gap);pointer-events:none}
 .photon-parade+.site-footer{margin-top:0}
-.photon-house-floor{height:100%;display:flex;align-items:flex-end;justify-content:flex-end}
-.photon-house{display:block;width:auto;height:90%}
+.photon-house-floor{height:100%;display:flex;align-items:flex-end}
+.photon-house-floor::before,.photon-house-floor::after{content:"";flex:1 1 0}
+.photon-house-floor::before{flex-grow:var(--house-position,.5)}
+.photon-house-floor::after{flex-grow:calc(1 - var(--house-position,.5))}
+.photon-house{display:block;flex:none;width:auto;height:90%}
 .photon-track{position:absolute;inset:-128px 0 0;overflow:hidden;pointer-events:none}
 .photon-route{position:absolute;inset:auto var(--photon-width) 0 0;height:var(--photon-height);transform:translateX(4%)}
 /* Offset the sprite sheet's three transparent pixels below the standing pose. */
