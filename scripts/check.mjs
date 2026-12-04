@@ -104,6 +104,13 @@ for(const page of [...pages,...data.news.map(n=>'post-'+n.id),'404']){
  assert.equal((html.match(/<h1\b/g)||[]).length,1,`${page}: one h1 required`);
  assert(html.includes('id="main"'),`${page}: main missing`);
  assert.equal(html.includes('id="photon-template"'),!['people','students','research','404'].includes(page),`${page}: unexpected mascot availability`);
+ if(page==='index'){
+  for(const sheet of ['photon.webp','photon-behaviors.webp']){
+   const asset='assets/mascot/'+sheet;
+   assert(html.includes(asset),`Home mascot is missing its sprite sheet: ${sheet}`);
+   await access(path.join(root,asset));
+  }
+ }
 }
 const citations=[...render(data,'publications').matchAll(/<p class="pub-journal">(.*?)<\/p>/g)].map(match=>match[1].replace(/<[^>]+>/g,''));
 assert.deepEqual(citations,sortedPublications(data).map(p=>escapeHTML(p.journal)),'Citation formatting must preserve every journal, volume, page and year');
