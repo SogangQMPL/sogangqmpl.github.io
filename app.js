@@ -149,8 +149,10 @@ function connectPhoton(){
  const parade=template.content.firstElementChild;
  const route=parade.querySelector('.photon-route');
  const sprite=parade.querySelector('.photon-sprite');
+ const art=sprite.querySelector('.photon-art');
  const toy=parade.querySelector('.photon-toy');
- if(Math.random()>=0.5||typeof sprite.animate!=='function'){
+ const footerInner=template.nextElementSibling?.querySelector('.footer-inner');
+ if(Math.random()>=0.5||typeof art?.animate!=='function'){
   template.remove();
   return;
  }
@@ -169,7 +171,7 @@ function connectPhoton(){
   return Object.fromEntries(names.map((name,row)=>[name,Array.from({length:9},(_,i)=>frame(Math.min(i,7),row,i/8,11))]));
  }
  const behaviorFrames=sheetFrames(behaviors),reactionFrames=sheetFrames(reactions);
- const originalSheet=sprite.style.backgroundImage;
+ const originalSheet=art.style.backgroundImage;
  let behaviorSheet,reactionSheet,behaviorsReady=false,reactionsReady=false;
  function loadBehaviors(){
   if(!behaviorSheet){
@@ -211,9 +213,10 @@ function connectPhoton(){
  const chooseRest=shuffledChoice(Object.keys(routines)),chooseToy=shuffledChoice(['catch','miss','nudge']);
  let untilToy=Math.random()<.4?0:1,walkBeforeRest=between(85,155),patrol='walk',easeIntoRun=false;
 
- let width=0,direction=1,start=4,end=4,speed=65;
+ let width=0,patrolWidth=0,direction=1,start=4,end=4;
  let movement,pose,toyMotion,legType;
  let pointer=null,pointerFrame=0,armed=true,nextDodge=0,retreating=false,lastThreat=null;
+ let escapeDirection=0,nextTurn=0;
  let visible=typeof IntersectionObserver!=='function';
  function watchPointer(){
   if(!pointerFrame&&pointer&&visible&&!document.hidden)pointerFrame=requestAnimationFrame(samplePointer);
@@ -230,9 +233,6 @@ function connectPhoton(){
    cancelAnimationFrame(pointerFrame);
    pointerFrame=0;
   }
- }
- function travelTime(){
-  return Math.max(1,Math.abs(end-start)/100*width/speed*1000);
  }
  function leapFrames(from,to,initialLift=0){
   const height=Math.max(88,sprite.clientHeight+32);
@@ -261,10 +261,10 @@ function connectPhoton(){
   const custom=reaction||Object.hasOwn(behaviorFrames,action);
   sprite.classList.toggle('photon-acting',custom);
   sprite.classList.toggle('photon-facing-left',custom&&direction<0);
-  sprite.style.backgroundImage=custom?`url("${(reaction?reactionSheet:behaviorSheet).src}")`:originalSheet;
+  art.style.backgroundImage=custom?`url("${(reaction?reactionSheet:behaviorSheet).src}")`:originalSheet;
   const path=options.path||[{transform:translation(from)},{transform:translation(to)}];
   movement=route.animate(path,{duration,fill:'both'});
-  pose=sprite.animate(options.frames||reactionFrames[action]||behaviorFrames[action],{duration:options.cycle||duration,iterations:options.loops||1,fill:'both'});
+  pose=art.animate(options.frames||reactionFrames[action]||behaviorFrames[action],{duration:options.cycle||duration,iterations:options.loops||1,fill:'both'});
   toy.hidden=!options.ball;
   toyMotion=options.ball?toy.animate(options.ball,{duration,fill:'both'}):null;
   movement.onfinish=onfinish;
@@ -286,6 +286,13 @@ function connectPhoton(){
  function patrolSpeed(action){
   return (action==='run'?75:59)+7*Math.min(width/700,1);
  }
+ function trackEnd(side,escaping=false){
+  // The 144px art cell extends a quarter of the 96px hitbox on each side.
+  const artInset=sprite.clientWidth/4;
+  const margin=escaping?artInset:(width-patrolWidth)/2+Math.max(patrolWidth*.04,artInset);
+  const inset=Math.min(49,margin/width*100);
+  return side>0?100-inset:inset;
+ }
  function roam(position,rested=false){
   const longerRun=Math.random()<(rested ? 0.38 : 0.22);
   easeIntoRun=rested&&longerRun;
@@ -296,29 +303,30 @@ function connectPhoton(){
  }
  function playToy(position){
   const outcome=reactionsReady?chooseToy():'classic';
-  const room=Math.abs((direction>0?96:4)-position)*width/100;
+  const room=Math.abs(trackEnd(direction)-position)*width/100;
   if(room<Math.min(width*.46,sprite.clientWidth*3.4))direction*=-1;
-  const edge=direction>0?96:4;
+  const edge=trackEnd(direction);
   const span=direction*Math.min(Math.abs(edge-position)*.74,sprite.clientWidth*between(2.5,3.6)/width*100);
-  const body=direction*sprite.clientWidth/width*100,paw=body*.51;
-  const pawLift=Math.max(0,sprite.clientWidth*35.5/96-7);
-  const waiting=position+paw,landing=position+span,catchAt=landing+paw*.6;
+  // Contact points use the original 96×104 drawing coordinates. The toy's CSS center is 7px above the floor.
+  const body=direction*sprite.clientWidth/width*100;
+  const offsetAt=x=>body*(x-48)/96;
+  const liftAt=y=>sprite.clientWidth*(101-y)/96-7;
+  const paw=offsetAt(100.5),pawLift=liftAt(61.8),floorLift=liftAt(94);
+  const waiting=position+paw,landing=position+span,catchAt=landing+offsetAt(97);
   const chaseFrom=waiting+(catchAt-waiting)*.56,chaseTo=position+span*.58;
   // The toy lane starts at the cat's center. Keep the entire 13px orbit inside the track, including at phone widths.
   const ballMargin=(8-sprite.clientWidth/2)/width*100;
-  const ball=(x,offset,lift=0,opacity=1)=>({transform:translation(Math.max(ballMargin,Math.min(100-ballMargin,x)),lift),offset,opacity});
+  const ball=(x,offset,lift=floorLift,opacity=1)=>({transform:translation(Math.max(ballMargin,Math.min(100-ballMargin,x)),lift),offset,opacity});
   const hold=x=>[ball(x,0),ball(x,1)];
   if(outcome==='nudge'){
-   // In a 96px cell the resting ball sits at x106. A short step puts the nose (x90) against it in column 4.
-   const nose=position+body*(106/96-.5),nudgeAt=position+body*16/96;
-   const noseLift=Math.max(-3,sprite.clientWidth*5/96-7);
-   const floorLift=Math.max(-3,sprite.clientWidth*6/96-7);
-   const rolling=position+span*.50+paw,stopped=position+span+paw;
+   // Watch from x142 to x114, then take a short step so the nose meets the stationary orb in column 4.
+   const nose=position+offsetAt(114),nudgeAt=nose-offsetAt(105.5);
+   const rolling=nudgeAt+offsetAt(120),stopped=nudgeAt+offsetAt(142);
    const stages=[
-    ['chin-watch',position,2400,{ball:[ball(nose+body*.95,0,floorLift,0),ball(nose+body*.8,.16,floorLift),ball(nose,.75,floorLift),ball(nose,1,floorLift)]}],
-    ['tilt',position,1700,{ball:[ball(nose,0,floorLift),ball(nose,1,floorLift)]}],
-    ['nudge',nudgeAt,1450,{path:[{transform:translation(position),offset:0},{transform:translation(nudgeAt),offset:.5},{transform:translation(nudgeAt),offset:1}],ball:[ball(nose,0,floorLift),ball(nose,.28,floorLift),ball(nose,.5,noseLift),ball(rolling,1,floorLift)]}],
-    ['chin-watch',nudgeAt,2450,{ball:[ball(rolling,0,floorLift),ball(stopped,.65,floorLift),ball(stopped,.84,floorLift),ball(stopped,1,floorLift,0)]}],
+    ['chin-watch',position,2400,{ball:[ball(position+offsetAt(142),0,floorLift,0),ball(position+offsetAt(137),.16),ball(nose,.75),ball(nose,1)]}],
+    ['tilt',position,1700,{ball:hold(nose)}],
+    ['nudge',nudgeAt,1450,{path:[{transform:translation(position),offset:0},{transform:translation(nudgeAt),offset:.5},{transform:translation(nudgeAt),offset:1}],ball:[ball(nose,0),ball(nose,.5),ball(rolling,1)]}],
+    ['chin-watch',nudgeAt,2450,{ball:[ball(rolling,0),ball(stopped,.65),ball(stopped,.84),ball(stopped,1,floorLift,0)]}],
    ];
    playSequence(position,stages,roam);
    return;
@@ -327,17 +335,17 @@ function connectPhoton(){
   const reach=(x,offset,lift=0)=>({transform:translation(x,lift),offset});
   const missed=catchAt+body*.8;
   let finishBall=hold(catchAt);
-  if(outcome==='miss')finishBall=[ball(catchAt,0),ball(catchAt,.36),ball(missed,.76),ball(missed,1,-9,0)];
-  else if(outcome==='classic')finishBall=[ball(catchAt,0),ball(catchAt,.75),ball(catchAt,1,0,0)];
+  if(outcome==='miss')finishBall=[ball(catchAt,0),ball(catchAt,.36),ball(missed,.76),ball(missed,1,floorLift-9,0)];
+  else if(outcome==='classic')finishBall=[ball(catchAt,0),ball(catchAt,.75),ball(catchAt,1,floorLift,0)];
   // Batting contact is at column 4. On a miss the ball is already out of reach at landing (column 6).
   const stages=[
-   ['stalk',position,between(1550,2050),{ball:[ball(waiting+paw*.75,0,0,0),ball(waiting+paw*.6,.15),ball(waiting,.7),ball(waiting,1)]}],
+   ['stalk',position,between(1550,2050),{ball:[ball(waiting+paw*.75,0,floorLift,0),ball(waiting+paw*.6,.15),ball(waiting,.7),ball(waiting,1)]}],
    ['bat',position,970,{ball:[ball(waiting,0),ball(waiting,.18),ball(waiting,.5,pawLift),ball(waiting+(chaseFrom-waiting)*.45,.68,pawLift+3),ball(chaseFrom,1)]}],
    ['chase',chaseTo,chaseTime,{frames:direction>0?rightFrames:leftFrames,cycle:800,loops:Infinity,ball:[ball(chaseFrom,0),ball(catchAt,.85),ball(catchAt,1)]}],
    ['pounce',landing,900,{path:[reach(chaseTo,0),reach(chaseTo,.125),reach(chaseTo+(landing-chaseTo)*.52,.42,22),reach(landing,.75),reach(landing,1)],ball:finishBall}],
   ];
   if(outcome==='catch'){
-   const chest=landing+body*(80/96-.5),lift=sprite.clientWidth*15/96-7;
+   const chest=landing+offsetAt(87),lift=liftAt(83);
    stages.push(['hug',landing,2600,{ball:[ball(catchAt,0),ball(chest,.24,lift),ball(chest,.84,lift),ball(chest,1,lift,0)]}]);
   }else if(outcome==='miss')stages.push(['search',landing,1850,{}]);
   playSequence(position,stages,roam);
@@ -353,21 +361,21 @@ function connectPhoton(){
   playPoses(position,routines[name](),from=>roam(from,name==='sleep'));
  }
  function startLeg(position,action,landing,initialLift=0){
-  if(position<=4)direction=1;
-  if(position>=96)direction=-1;
-  const edge=direction>0?96:4;
-  const jumpAt=direction>0?38:61;
   const jumping=action==='jump',leaping=action==='leap',sprinting=action==='sprint';
+  if(leaping||sprinting)direction=escapeDirection;
+  else if(position<=trackEnd(-1)+.001)direction=1;
+  else if(position>=trackEnd(1)-.001)direction=-1;
+  const edge=trackEnd(direction,leaping||sprinting);
+  const jumpAt=((width-patrolWidth)/2+patrolWidth*(direction>0 ? .38 : .61))/width*100;
   const patrolling=action==='walk'||action==='run';
-  speed=sprinting?280:patrolSpeed(action);
+  const returning=patrolling&&(position<trackEnd(-1)-.001||position>trackEnd(1)+.001);
+  const speed=sprinting?280:patrolSpeed(action);
   let target;
   if(leaping)target=landing;
   else if(jumping)target=position;
-  else if(sprinting){
-   // Sprint for up to 1.2 seconds, turning naturally on reaching the edge.
-   const destination=position+direction*100*speed*1.2/width;
-   target=direction>0?Math.min(edge,destination):Math.max(edge,destination);
-  }else{
+  else if(sprinting)target=edge;
+  else if(returning)target=trackEnd(-direction);
+  else{
    target=action==='walk'&&(jumpAt-position)*direction>0?jumpAt:edge;
    if(behaviorsReady){
     const step=Math.min(Math.abs(target-position),walkBeforeRest/width*100);
@@ -388,7 +396,16 @@ function connectPhoton(){
   const cycle=airborne?duration:sprinting?480:action==='run'?870:1220;
   playSegment(action,position,target,duration,{path,frames,cycle,loops:airborne?1:Infinity},()=>{
    if(leaping){startLeg(target,'sprint');return;}
-   if(patrolling&&behaviorsReady)walkBeforeRest-=distance;
+   if(sprinting){
+    escapeDirection=0;
+    const threat=pointer||lastThreat;
+    if(threat&&!safeToRest()){
+     const box=sprite.getBoundingClientRect();
+     dodge(threat.x-box.left-box.width/2,threat);
+     return;
+    }
+   }
+   if(patrolling&&!returning&&behaviorsReady)walkBeforeRest-=distance;
    if(retreating&&safeToRest()){
     retreating=false;
     if(reactionsReady){
@@ -420,21 +437,24 @@ function connectPhoton(){
  }
  function currentLocation(){
   const floor=parade.getBoundingClientRect(),cat=route.getBoundingClientRect();
-  return {position:Math.max(4,Math.min(96,(cat.left-floor.left)/route.clientWidth*100)),lift:Math.max(0,floor.bottom-cat.bottom)};
+  return {position:Math.max(0,Math.min(100,(cat.left-floor.left)/route.clientWidth*100)),lift:Math.max(0,floor.bottom-cat.bottom)};
  }
  function resizeRoute(){
   const nextWidth=route.clientWidth;
-  if(!nextWidth||nextWidth===width)return;
+  const nextPatrolWidth=footerInner?Math.min(nextWidth,Math.max(1,footerInner.clientWidth-sprite.clientWidth)):nextWidth;
+  if(!nextWidth||(nextWidth===width&&nextPatrolWidth===patrolWidth))return;
+  if((legType==='walk'||legType==='run')&&behaviorsReady&&start>=trackEnd(-1)-.001&&start<=trackEnd(1)+.001){
+   const progress=movement.effect.getComputedTiming().progress??0;
+   walkBeforeRest=Math.max(1,walkBeforeRest-Math.abs(end-start)/100*width*progress);
+  }
   width=nextWidth;
-  if(!movement)startLeg(4,'walk');
+  patrolWidth=nextPatrolWidth;
+  if(!movement)startLeg(trackEnd(-1),'walk');
   // Toy and paw use pixel-sized contact offsets. On rotation, start a new walk from the visible position.
   else if(toyMotion)roam(currentLocation().position);
-  else if(legType==='walk'||legType==='run'||legType==='sprint'){
-   const progress=movement.effect.getComputedTiming().progress??0;
-   speed=legType==='sprint'?280:patrolSpeed(legType);
-   const duration=travelTime();
-   movement.effect.updateTiming({duration});
-   movement.currentTime=progress*duration;
+  else if(legType==='sprint'||legType==='walk'||legType==='run'){
+   const {position,lift}=currentLocation();
+   startLeg(position,legType,undefined,lift);
   }
   watchPointer();
  }
@@ -446,22 +466,39 @@ function connectPhoton(){
   const safeX=Math.min(box.width+60,width*.42);
   return (dx/safeX)**2+(dy/(box.height+36))**2>1;
  }
- function dodge(pointerOffset,point=null){
-  if(!movement||legType==='leap')return;
+ function dodge(pointerOffset,point=null,time=performance.now()){
+  if(!movement||legType==='leap')return false;
+  const {position,lift}=currentLocation();
+  const threatX=position*width/100+pointerOffset;
+  const leftDistance=Math.abs(threatX-trackEnd(-1,true)*width/100);
+  const rightDistance=Math.abs(threatX-trackEnd(1,true)*width/100);
+  const advantage=rightDistance-leftDistance;
+  let farSide=Math.abs(advantage)<1?(pointerOffset<0?1:-1):Math.sign(advantage);
+  if(escapeDirection&&farSide!==escapeDirection){
+   // Commit across the centre line. Turn early only if the current destination is already blocked.
+   const blocked=(escapeDirection>0?rightDistance:leftDistance)<sprite.clientWidth;
+   if(Math.abs(advantage)<Math.min(132,Math.max(46,width*.12))||(!blocked&&time<nextTurn))farSide=escapeDirection;
+  }
+  const newCourse=escapeDirection!==farSide;
+  const ahead=farSide*pointerOffset;
+  const movedAhead=point&&lastThreat&&Math.abs(point.x-lastThreat.x)>sprite.clientWidth*.65;
+  const mustLeap=ahead>2&&(newCourse||armed||movedAhead);
+  if(!newCourse&&!mustLeap)return false;
+  if(newCourse)nextTurn=time+760;
+  escapeDirection=farSide;
   retreating=true;
   lastThreat=point;
   patrol='walk';
   easeIntoRun=false;
   walkBeforeRest=Math.max(walkBeforeRest,patrolSpeed(patrol)*3);
-  const {position,lift}=currentLocation();
-  direction=Math.abs(pointerOffset)<1?(position<50?1:-1):pointerOffset<0?1:-1;
-  const room=Math.abs((direction>0?96:4)-position)*width/100;
-  if(room<Math.min(138,width*.34)){
-   direction*=-1;
-   const distance=Math.max(sprite.clientWidth*2.2,Math.abs(pointerOffset)+sprite.clientWidth/2+35);
-   const landing=Math.max(4,Math.min(96,position+direction*distance/width*100));
+  nextDodge=time+320;
+  const runway=Math.abs(trackEnd(farSide,true)-position)*width/100;
+  if(mustLeap&&runway>ahead+sprite.clientWidth*.35){
+   const distance=Math.min(runway*.88,Math.max(sprite.clientWidth*2.2,ahead+sprite.clientWidth/2+35));
+   const landing=position+farSide*distance/width*100;
    startLeg(position,'leap',landing,lift);
   }else startLeg(position,'sprint',undefined,lift);
+  return true;
  }
  function checkProximity(point,time,touch=false){
   if(!movement)return false;
@@ -471,10 +508,8 @@ function connectPhoton(){
   const rx=box.width/2+30,ry=box.height/2+18;
   const distance=(dx/rx)**2+(dy/ry)**2;
   if(distance>1.65)armed=true;
-  if(distance<=1&&(armed||touch)&&time>=nextDodge){
-   armed=false;
-   nextDodge=time+320;
-   dodge(dx,point);
+  if(distance<=1&&(armed||touch||escapeDirection)&&time>=nextDodge){
+   if(dodge(dx,point,time))armed=false;
   }else if((legType==='glance-back'||legType==='shake')&&distance<=4&&!safeToRest()){
    // The pointer returned to the recovery area. Keep moving until there is room to relax.
    retreating=true;
@@ -506,7 +541,11 @@ function connectPhoton(){
   if(event.detail===0)dodge(direction);
  });
  resizeRoute();
- if(typeof ResizeObserver==='function')new ResizeObserver(resizeRoute).observe(route);
+ if(typeof ResizeObserver==='function'){
+  const observer=new ResizeObserver(resizeRoute);
+  observer.observe(route);
+  if(footerInner)observer.observe(footerInner);
+ }
  else window.addEventListener('resize',resizeRoute);
  document.addEventListener('visibilitychange',syncPlayback);
  if(typeof IntersectionObserver==='function'){

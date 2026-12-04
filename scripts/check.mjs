@@ -105,12 +105,23 @@ for(const page of [...pages,...data.news.map(n=>'post-'+n.id),'404']){
  assert(html.includes('id="main"'),`${page}: main missing`);
  assert.equal(html.includes('id="photon-template"'),!['people','students','research','404'].includes(page),`${page}: unexpected mascot availability`);
  if(page==='index'){
-  for(const sheet of ['photon.webp','photon-behaviors.webp','photon-reactions.webp']){
-   const asset='assets/mascot/'+sheet;
+  for(const [sheet,rows] of [['photon.webp',4],['photon-behaviors.webp',12],['photon-reactions.webp',12]]){
+   const asset='assets/mascot/v2/'+sheet;
    assert(html.includes(asset),`Home mascot is missing its sprite sheet: ${sheet}`);
-   await access(path.join(root,asset));
+   const buffer=await readFile(path.join(root,asset));
+   assert.deepEqual(webpCanvasSize(buffer),[8*144,rows*144],`Incorrect Photon frame grid: ${sheet}`);
   }
  }
+}
+function webpCanvasSize(buffer){
+ const type=buffer.toString('ascii',12,16);
+ if(type==='VP8X')return [1+buffer.readUIntLE(24,3),1+buffer.readUIntLE(27,3)];
+ if(type==='VP8L'){
+  const bits=buffer.readUInt32LE(21);
+  return [1+(bits&0x3fff),1+((bits>>>14)&0x3fff)];
+ }
+ if(type==='VP8 ')return [buffer.readUInt16LE(26)&0x3fff,buffer.readUInt16LE(28)&0x3fff];
+ throw Error('Unrecognized WebP header');
 }
 const citations=[...render(data,'publications').matchAll(/<p class="pub-journal">(.*?)<\/p>/g)].map(match=>match[1].replace(/<[^>]+>/g,''));
 assert.deepEqual(citations,sortedPublications(data).map(p=>escapeHTML(p.journal)),'Citation formatting must preserve every journal, volume, page and year');

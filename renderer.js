@@ -108,8 +108,10 @@ function header(data,page,edit) {
 function footer(data,page,edit) {
  if(page==='404')return '';
  const showMascot=!['people','students','research'].includes(page);
- const mascot=showMascot?`<template id="photon-template"><div class="container photon-parade">
-    <div class="photon-track"><div class="photon-route"><button class="photon-sprite" type="button" aria-label="Make Photon run away" data-behaviors="assets/mascot/photon-behaviors.webp" data-reactions="assets/mascot/photon-reactions.webp" style="background-image:url('assets/mascot/photon.webp')"></button></div><span class="photon-toy" aria-hidden="true" hidden></span></div>
+ const mascot=showMascot?`<template id="photon-template"><div class="photon-parade">
+    <div class="photon-track"><div class="photon-route">
+      <button class="photon-sprite" type="button" aria-label="Make Photon run away" data-behaviors="assets/mascot/v2/photon-behaviors.webp" data-reactions="assets/mascot/v2/photon-reactions.webp"><span class="photon-art" aria-hidden="true" style="background-image:url('assets/mascot/v2/photon.webp')"></span></button>
+    </div><span class="photon-toy" aria-hidden="true" hidden></span></div>
    </div></template>`:'';
  return `${mascot}<footer class="site-footer"><div class="container footer-inner"><div class="footer-contact"><span class="footer-affiliation"${edit('/site/affiliation','text','소속')}>${e(data.site.affiliation)}</span><a class="footer-address" href="join.html#top"${edit('/site/address','text','연구실 주소')}>${e(data.site.address)}</a></div><span class="copyright">© ${new Date().getUTCFullYear()} <span${edit('/site/group','text','연구 그룹명')}>${e(data.site.group)}</span></span></div></footer>`;
 }

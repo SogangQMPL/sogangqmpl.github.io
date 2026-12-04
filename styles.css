@@ -297,9 +297,12 @@ html:not(.nav-disclosures-ready) #main-nav .nav-item:is(:hover,:focus-within) .n
 .photon-track{position:absolute;inset:-128px 0 0;overflow:hidden;pointer-events:none}
 .photon-route{position:absolute;inset:auto var(--photon-width) 0 0;height:var(--photon-height);transform:translateX(4%)}
 /* Offset the sprite sheet's three transparent pixels below the standing pose. */
-.photon-sprite{display:block;width:var(--photon-width);height:100%;padding:0;border:0;appearance:none;background-color:transparent;background-size:800% 400%;background-repeat:no-repeat;transform:translateY(calc(var(--photon-width) * 3 / 96));pointer-events:auto;touch-action:manipulation}
+.photon-sprite{display:block;position:relative;width:var(--photon-width);height:100%;padding:0;border:0;appearance:none;overflow:visible;background:transparent;transform:translateY(calc(var(--photon-width) * 3 / 96));pointer-events:auto;touch-action:manipulation}
 .photon-sprite:focus-visible{outline-offset:-4px}
-.photon-sprite.photon-acting{background-size:800% 1200%}
+/* Register every pose at walking-head scale, with paws on y=141 of the 144px cell.
+   The original 96×104 footprint starts at (24,40), so long poses can use the extra space. */
+.photon-art{position:absolute;left:-25%;bottom:0;width:150%;aspect-ratio:1;background-size:800% 400%;background-repeat:no-repeat;pointer-events:none}
+.photon-acting .photon-art{background-size:800% 1200%}
 .photon-sprite.photon-facing-left{scale:-1 1}
 .photon-toy{position:absolute;inset:auto var(--photon-width) 2px 0;height:0;pointer-events:none}
 .photon-toy::before,.photon-toy::after{content:'';position:absolute;border-radius:50%}
