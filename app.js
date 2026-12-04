@@ -152,7 +152,7 @@ function connectPhoton(){
  const sprite=track.querySelector('.photon-sprite');
  const art=sprite.querySelector('.photon-art');
  const toy=track.querySelector('.photon-toy');
- const speech=track.querySelector('.photon-speech');
+ const speech=parade.querySelector('.photon-speech');
  const visiting=Math.random()<.5;
  const house=parade.querySelector('.photon-house');
  const houseFloor=house.closest('.photon-house-floor');
@@ -161,7 +161,7 @@ function connectPhoton(){
   template.remove();
   return;
  }
- house.alt="Photon's wooden cat house and perch.";
+ house.alt="Photon’s soft cat cave with a teal cushion and lilac perch.";
  template.replaceWith(track);
 
  // Sprite-sheet rows are registered to the same baseline in both directions.
@@ -170,7 +170,13 @@ function connectPhoton(){
  }
  const runningFrames=row=>Array.from({length:9},(_,i)=>frame(i%8,row,i/8));
  const rightFrames=runningFrames(1),leftFrames=runningFrames(2);
- const jumpFrames=[0,1,2,3,4,4].map((col,i)=>frame(col,3,i===5?1:i/6));
+ // Row 3 jumps toward the viewer. For a sideways bound, column 2 of each running row has all four paws in the air.
+ const boundFrames=row=>[[0,0],[1,.12],[2,.26],[3,.84],[0,.96],[0,1]].map(([col,at])=>frame(col,row,at));
+ const rightBound=boundFrames(1),leftBound=boundFrames(2);
+ function travelFrames(gait){
+  if(gait==='bound')return direction>0?rightBound:leftBound;
+  return direction>0?rightFrames:leftFrames;
+ }
  const behaviors=['sit','look','groom','wash','stretch','loaf','nap','dream','wake','stalk','bat','pounce'];
  const reactions=['rub-eyes','knead','listen','sniff','glance-back','shake','tail-wrap','search','tilt','hug','nudge','chin-watch'];
  function sheetFrames(names){
@@ -211,33 +217,32 @@ function connectPhoton(){
 
  let width=0,houseFloorWidth=0,direction=1,start=4,end=4;
  let movement,pose,toyMotion,houseDepth,houseMask,legType;
+ let nativeGait=null;
  let houseVisit=null;
  let perchVisit=null;
  let pointer=null,pointerFrame=0,armed=true,nextDodge=0,lastThreat=null;
- let speechMotion=null,speechShownAt=0,chaseCount=0,lastChaseAt=-Infinity,lastChasePoint=null,movedAway=true;
- let calmClock=null,reliefDue=false;
+ let speechMotion=null,chaseCount=0,lastChaseAt=-Infinity,lastChasePoint=null,movedAway=true;
+ let calmClock=null;
+ let refuge=null;
  let escapeDirection=0,nextTurn=0;
  let waitingAtEdge=false,afterWalkHome=null,parkedPointer=null,restsUntilHouse=1;
  let nextVisitIsPerch=true;
  let visible=typeof IntersectionObserver!=='function';
  function watchPointer(){
+  if(refuge){releaseRefugeWhenSafe();return;}
   if(!pointerFrame&&pointer&&visible&&!document.hidden)pointerFrame=requestAnimationFrame(samplePointer);
  }
  function syncPlayback(){
   if(!movement)return;
   const playing=visible&&!document.hidden;
   if(calmClock){if(playing)calmClock.play();else calmClock.pause();}
-  if(speechMotion){
-   if(playing&&performance.now()-speechShownAt>5000)clearSpeech();
-   else if(playing)speechMotion.play();
-   else speechMotion.pause();
-  }
+  if(speechMotion){if(playing)speechMotion.play();else speechMotion.pause();}
   parade.toggleAttribute('data-playing',playing);
   for(const animation of [movement,pose,toyMotion,houseDepth,houseMask].filter(Boolean)){
-   if(playing)animation.play();
+   if(playing&&!refuge?.exit)animation.play();
    else animation.pause();
   }
-  if(playing){loadBehaviors();watchPointer();offerPurr();}
+  if(playing){loadBehaviors();watchPointer();}
   else{
    cancelAnimationFrame(pointerFrame);
    pointerFrame=0;
@@ -266,23 +271,30 @@ function connectPhoton(){
   }
   start=from;
   end=to;
+  if(to!==from)direction=Math.sign(to-from);
   legType=action;
   parade.dataset.action=action;
   const row=options.row||action;
   const reaction=Object.hasOwn(reactionFrames,row);
   const custom=!options.base&&(reaction||Object.hasOwn(behaviorFrames,row));
+  nativeGait=custom?null:options.travel;
   sprite.classList.toggle('photon-acting',custom);
-  sprite.classList.toggle('photon-facing-left',(custom||options.faceTravel)&&direction<0);
+  sprite.classList.toggle('photon-facing-left',custom&&direction<0);
   art.style.backgroundImage=custom?`url("${(reaction?reactionSheet:behaviorSheet).src}")`:originalSheet;
   const path=options.path||[{transform:translation(from)},{transform:translation(to)}];
   movement=route.animate(path,{duration,fill:'both'});
-  pose=art.animate(options.frames||reactionFrames[row]||behaviorFrames[row],{duration:options.cycle||duration,iterations:options.loops||1,fill:'both'});
+  const frames=nativeGait?travelFrames(nativeGait):options.frames||reactionFrames[row]||behaviorFrames[row];
+  pose=art.animate(frames,{duration:options.cycle||duration,iterations:options.loops||1,fill:'both'});
   toy.hidden=!options.ball;
   toyMotion=options.ball?toy.animate(options.ball,{duration,fill:'both'}):null;
   houseDepth=options.depth?art.animate(options.depth,{duration,fill:'both'}):null;
   houseMask=options.mask?track.animate(options.mask,{duration,fill:'both'}):null;
   movement.onfinish=onfinish;
   syncPlayback();
+ }
+ function refreshFacing(){
+  sprite.classList.toggle('photon-facing-left',sprite.classList.contains('photon-acting')&&direction<0);
+  if(nativeGait)pose.effect.setKeyframes(travelFrames(nativeGait));
  }
  function playSequence(position,stages,onfinish){
   function advance(from){
@@ -304,14 +316,14 @@ function connectPhoton(){
   stretch:{pose:'stretch',pause:1620,gait:'walk',duration:1650,beats:[[0,0],[.25,.12],[.66,.74],[1,1]]},
   crouch:{pose:'loaf',pause:980,gait:'stalk',duration:1870,beats:[[0,0],[.22,.21],[.41,.22],[.68,.57],[.79,.58],[1,1]]},
   hop:{pose:'stalk',pause:790,gait:'pounce',duration:900,beats:[[0,0],[.14,.05],[.40,.36,.22],[.57,.72,.18],[.78,.94,.03],[1,1]]},
-  peek:{pose:'tilt',fallback:'look',pause:1150,gait:'stalk',duration:1780,beats:[[0,0],[.30,.69],[.46,.69],[.61,.43],[.74,.45],[1,1]]},
+  peek:{pose:'tilt',fallback:'look',pause:1150,gait:'stalk',duration:1780,beats:[[0,0],[.30,.48],[.55,.48],[.69,.56],[.76,.56],[1,1]]},
   'look-back':{pose:'glance-back',fallback:'groom',pause:1350,gait:'walk',duration:1040,beats:[[0,0],[.26,.10],[.47,.42],[.68,.73],[1,1]]},
   knead:{pose:'knead',fallback:'wash',pause:1750,gait:'walk',duration:1510,beats:[[0,0],[.26,.28,.035],[.4,.36],[.67,.67,.04],[.8,.78],[1,1]]},
  };
  const chooseEntrance=shuffledChoice(Object.keys(entrances));
- // Outline of the wooden doorway in the house-and-perch illustration, clockwise from the sill.
- const doorCenter=.299;
- const doorway=[[.127,.932],[.114,.815],[.109,.707],[.112,.601],[.135,.496],[.174,.423],[.229,.366],[.291,.346],[.348,.357],[.405,.399],[.447,.473],[.473,.57],[.482,.694],[.479,.811],[.468,.932]];
+ // Trace the dark opening in the 504 × 291 illustration, returning along the top of the cushion.
+ const doorCenter=155/504;
+ const doorway=[[53,201],[57,170],[65,154],[75,136],[86,123],[97,113],[107,106],[123,99],[137,95],[158,93],[176,94],[191,96],[205,101],[220,112],[235,130],[249,155],[256,176],[258,200],[247,194],[231,191],[217,190],[194,190],[177,191],[159,192],[147,191],[125,190],[106,188],[95,188],[81,190],[66,194]];
  function houseGeometry(visit){
   const stage=parade.dataset.houseStage;
   const inside=stage==='inside',exiting=stage==='exit';
@@ -322,7 +334,7 @@ function connectPhoton(){
   const localX=x=>illustration.left-lane.left+illustration.width*x;
   const localY=y=>illustration.top-lane.top+illustration.height*y;
   const point=(x,y)=>`${x.toFixed(2)}px ${y.toFixed(2)}px`;
-  const arch=doorway.map(([x,y])=>point(localX(x),localY(y)));
+  const arch=doorway.map(([x,y])=>point(localX(x/504),localY(y/291)));
   const doorX=localX(doorCenter);
   const reach=Math.abs(visit.door-visit.porch)*width/100+sprite.clientWidth*1.3;
   function clip(depth){
@@ -333,13 +345,13 @@ function connectPhoton(){
    const porch=[point(left,0),point(right,0),point(right,bottom),point(left,bottom)];
    return `polygon(${[...arch,arch[0],...porch,porch[0],arch[0]].join(',')})`;
   }
-  const beats=inside?[[0,1],[1,1]]:exiting?[[0,1],[.18,.91],[.45,.62],[.76,.26],[1,0]]:visit.entry.beats;
+  const beats=inside?[[0,1],[1,1]]:exiting?[[0,1],[.18,.91],[.45,.62],[.76,.26],[1,0]]:visit.shelterEntry?[[0,0],[1,1]]:visit.entry.beats;
   const path=[],depth=[],mask=[];
   for(const [offset,towardDoor,hop=0] of beats){
    const indoors=Math.max(0,Math.min(1,(towardDoor-.22)/.78));
    const x=visit.porch+(visit.door-visit.porch)*towardDoor;
    path.push({offset,transform:translation(x,hop*illustration.height)});
-   // Slip sideways behind the jamb and lower the head behind the sill at full sprite size.
+   // Slip behind the fabric rim and lower the head behind the cushion at full sprite size.
    const tuck=Math.max(0,(towardDoor-.47)/.53);
    const sideways=-visit.side*illustration.width*.21*tuck;
    depth.push({offset,transform:`translate(calc(var(--photon-facing,1) * ${sideways}px), ${sprite.clientHeight*1.16*tuck}px)`,filter:`brightness(${1-.24*indoors})`});
@@ -363,24 +375,26 @@ function connectPhoton(){
   if(!houseVisit)return false;
   const visit=houseVisit;
   visit.door=doorSpot();
-  visit.porch=yardSpot(visit.door+visit.side);
+  visit.porch=visit.shelterEntry&&parade.dataset.houseStage==='enter'
+   ?onTrack(visit.door+visit.porchOffset*sprite.clientWidth/width*100):yardSpot();
   visit.side=Math.sign(visit.porch-visit.door)||visit.side;
   direction=parade.dataset.houseStage==='exit'?visit.side:-visit.side;
-  sprite.classList.toggle('photon-facing-left',sprite.classList.contains('photon-acting')&&direction<0);
-  if(legType==='walk')pose.effect.setKeyframes(direction>0?rightFrames:leftFrames);
   const layout=houseGeometry(visit);
   start=layout.from;
   end=layout.to;
+  if(start!==end)direction=Math.sign(end-start);
+  refreshFacing();
   movement.effect.setKeyframes(layout.path);
   houseDepth?.effect.setKeyframes(layout.depth);
   houseMask?.effect.setKeyframes(layout.mask);
   return true;
  }
- function visitHouse(position,onexit,startInside=false){
+ function visitHouse(position,onexit,startInside=false,sheltering=false){
   if(houseVisit)leaveHouseVisit();
-  const name=startInside?null:chooseEntrance(),entry=entrances[name],door=doorSpot();
+  const name=startInside||sheltering?null:chooseEntrance(),entry=entrances[name],door=doorSpot();
   const side=Math.sign(position-door)||(door<50?1:-1);
-  const visit={entry,door,porch:position,side};
+  const visit={entry,door,porch:position,side,shelterEntry:sheltering,hide};
+  visit.porchOffset=(position-door)*width/(100*sprite.clientWidth);
   houseVisit=visit;
   if(name)parade.dataset.houseEntrance=name;
   function phase(stage){
@@ -389,24 +403,45 @@ function connectPhoton(){
   }
   function cross(stage){
    const exiting=stage==='exit';
+   if(refuge)parade.dataset.refuge=stage;
    direction=exiting?visit.side:-visit.side;
    const layout=phase(stage);
-   const gait=exiting||!behaviorsReady?'walk':entry.gait;
+   const gait=exiting||visit.shelterEntry||!behaviorsReady?'walk':entry.gait;
    const walking=gait==='walk';
-   const frames=walking?(direction>0?rightFrames:leftFrames):behaviorFrames[gait];
-   const duration=exiting?1350:entry.duration;
-   playSegment(gait,layout.from,layout.to,duration,{...layout,frames,cycle:walking?960:duration,loops:walking?Infinity:1},()=>{
+   const duration=exiting?1350:visit.shelterEntry?510:entry.duration;
+   const cycle=walking?(visit.shelterEntry&&!exiting?460:960):duration;
+   playSegment(gait,layout.from,layout.to,duration,{...layout,travel:walking?'stride':null,cycle,loops:walking?Infinity:1},()=>{
     if(exiting){
      const porch=visit.porch;
      leaveHouseVisit();
-     onexit(porch);
+     if(refuge){
+      refuge=null;
+      delete parade.dataset.refuge;
+      chaseCount=0;
+      parkedPointer=pointer;
+      armed=true;
+      settle(porch);
+     }else onexit(porch);
     }else restInside();
    });
   }
   function restInside(){
-   visit.porch=yardSpot(visit.door+visit.side);
+   visit.porch=yardSpot();
    visit.side=Math.sign(visit.porch-visit.door)||visit.side;
    const bed=phase('inside');
+   if(refuge){
+    parade.dataset.refuge='inside';
+    if(!refuge.announced){refuge.announced=true;showAnger();}
+    refuge.rest=()=>{
+     refuge.exit=null;
+     restAt(visit.door,'loaf',18000,()=>{
+      refuge.exit=()=>{refuge.rest=null;cross('exit');};
+      releaseRefugeWhenSafe();
+     },houseGeometry(visit));
+    };
+    refuge.rest();
+    return;
+   }
    const sleepy=!startInside&&Math.random()<.7;
    const duration=startInside?between(6500,11500):between(32000,66000);
    restAt(visit.door,sleepy?'nap':'loaf',duration,()=>{
@@ -415,7 +450,23 @@ function connectPhoton(){
     }else cross('exit');
    },bed);
   }
+  function hide(at){
+   const stage=parade.dataset.houseStage;
+   if(stage==='inside'){restInside();return;}
+   if(stage==='enter'){parade.dataset.refuge='enter';return;}
+   // Re-enter from the exact point reached while emerging, with the same doorway mask.
+   const span=visit.door-visit.porch;
+   const progress=stage==='exit'&&span?Math.max(0,Math.min(1,(at-visit.porch)/span)):0;
+   visit.shelterEntry=true;
+   visit.porchOffset=(visit.porch-visit.door)*width/(100*sprite.clientWidth);
+   cross('enter');
+   if(progress){
+    const elapsed=progress*510;
+    for(const animation of [movement,pose,houseDepth,houseMask])animation.currentTime=elapsed;
+   }
+  }
   if(startInside){restInside();return;}
+  if(sheltering){cross('enter');return;}
   direction=-side;
   const porch=phase('approach');
   const preparation=!behaviorsReady?'sit':!reactionsReady&&entry.fallback?entry.fallback:entry.pose;
@@ -429,10 +480,11 @@ function connectPhoton(){
    return {from:perch.position,to:perch.position,path:[{transform},{transform}]};
   }
   const ascending=stage==='up';
-  const ground=ascending?visit.ground:yardSpot(perch.position);
+  const ground=ascending?visit.ground:yardSpot();
   const from=ascending?ground:perch.position,to=ascending?perch.position:ground;
   const distance=Math.abs(to-from)*width/100;
-  const arch=Math.min(46,Math.max(19,perch.lift*.45+distance*.08));
+  // Clear the roof between the left yard and the top of the perch.
+  const arch=house.clientHeight*.84;
   const path=[{offset:0,transform:translation(from,ascending?0:perch.lift)}];
   // The pounce sheet loads the hind legs in frame 0 and plants the front paws in frame 6.
   for(let step=0;step<=12;step++){
@@ -452,27 +504,26 @@ function connectPhoton(){
  }
  function resizePerchVisit(){
   if(!perchVisit)return false;
-  perchVisit.ground=yardSpot(doorSpot()+perchVisit.side);
+  perchVisit.ground=yardSpot();
   const layout=perchLayout(perchVisit);
   start=layout.from;
   end=layout.to;
   if(start!==end){
    direction=Math.sign(end-start);
-   sprite.classList.toggle('photon-facing-left',direction<0);
+   refreshFacing();
   }
   movement.effect.setKeyframes(layout.path);
   return true;
  }
  function visitPerch(position,onexit){
   if(perchVisit)leavePerchVisit();
-  const visit={ground:position,side:Math.sign(position-doorSpot())||1};
+  const visit={ground:position};
   perchVisit=visit;
   function jump(stage,onland){
    parade.dataset.perchStage=stage;
    const layout=perchLayout(visit);
    direction=Math.sign(layout.to-layout.from)||direction;
-   const options={path:layout.path,row:'pounce',faceTravel:true};
-   if(!behaviorsReady){options.base=true;options.frames=jumpFrames;}
+   const options={path:layout.path,row:'pounce',travel:'bound',base:!behaviorsReady};
    playSegment('perch-jump',layout.from,layout.to,layout.duration,options,onland);
   }
   function climbDown(){
@@ -513,16 +564,12 @@ function connectPhoton(){
   const box=house.getBoundingClientRect();
   return {position:housePosition(.845),lift:box.height*(1-.23)};
  }
- function yardSpot(position){
-  const door=doorSpot(),side=position<door?-1:1;
-  const houseWidth=house.getBoundingClientRect().width;
-  const gap=(houseWidth*(side<0?.27:.37)+sprite.clientWidth*.42)*100/width;
-  const target=onTrack(door+side*gap);
-  return Math.abs(target-door)>=gap*.75?target:onTrack(door-side*gap);
+ // Leave room for the tail and the widest playing pose between Photon and the house.
+ function yardSpot(bodyWidthsFromHouse=1.2){
+  return onTrack(housePosition(0)-bodyWidthsFromHouse*sprite.clientWidth*100/width);
  }
  function outsideRestArea(position){
-  const distance=Math.abs(position-doorSpot())*width/100;
-  return distance>sprite.clientWidth*1.8||distance<sprite.clientWidth*.65;
+  return position<yardSpot(2.65)-.001||position>yardSpot(.84)+.001;
  }
  function restAt(position,action,duration,onfinish,options={}){
   // Long holds share one native timeline with a few short blinks or breaths. No idle JavaScript clock is needed.
@@ -539,7 +586,7 @@ function connectPhoton(){
   playSegment(action,position,position,duration,{...options,frames,base},()=>onfinish(position));
  }
  function settle(position,preferred){
-  if(outsideRestArea(position)&&Math.abs(yardSpot(position)-position)*width/100>2){
+  if(outsideRestArea(position)&&Math.abs(yardSpot()-position)*width/100>2){
    walkHome(position,porch=>settle(porch,preferred));
    return;
   }
@@ -553,19 +600,17 @@ function connectPhoton(){
    }else beginActivity(position);
   });
  }
- function activityEnd(side,position){
-  const door=doorSpot(),porchSide=position<door?-1:1;
-  const reach=porchSide===side?1.65:.47;
-  return onTrack(door+porchSide*sprite.clientWidth*reach*100/width);
+ function activityEnd(side){
+  return yardSpot(side>0?.98:2.55);
  }
  function faceOpenSpace(position,needed){
-  const ahead=Math.abs(activityEnd(direction,position)-position),behind=Math.abs(activityEnd(-direction,position)-position);
+  const ahead=Math.abs(activityEnd(direction)-position),behind=Math.abs(activityEnd(-direction)-position);
   if(ahead*width/100<needed&&behind>ahead)direction*=-1;
  }
  function playToy(position){
   const outcome=reactionsReady?chooseToy():'classic';
   faceOpenSpace(position,Math.min(width*.46,sprite.clientWidth*3.4));
-  const edge=activityEnd(direction,position);
+  const edge=activityEnd(direction);
   const span=direction*Math.min(Math.abs(edge-position)*.74,sprite.clientWidth*between(2.5,3.6)/width*100);
   // Contact points use the original 96×104 drawing coordinates. The toy's CSS center is 7px above the floor.
   const body=direction*sprite.clientWidth/width*100;
@@ -576,8 +621,7 @@ function connectPhoton(){
   const chaseFrom=waiting+(catchAt-waiting)*.56,chaseTo=position+span*.58;
   // The toy lane starts at the cat's center. Keep the entire 13px orbit inside the track, including at phone widths.
   const ballMargin=(8-sprite.clientWidth/2)/width*100;
-  const door=doorSpot(),toyReach=sprite.clientWidth*2.25*100/width;
-  const left=Math.max(ballMargin,door-toyReach),right=Math.min(100-ballMargin,door+toyReach);
+  const left=ballMargin,right=Math.min(100-ballMargin,housePosition(0)-8*100/width);
   const ball=(x,offset,lift=floorLift,opacity=1)=>({transform:translation(Math.max(left,Math.min(right,x)),lift),offset,opacity});
   const hold=x=>[ball(x,0),ball(x,1)];
   if(outcome==='nudge'){
@@ -603,7 +647,7 @@ function connectPhoton(){
   const stages=[
    ['stalk',position,between(1550,2050),{ball:[ball(waiting+paw*.75,0,floorLift,0),ball(waiting+paw*.6,.15),ball(waiting,.7),ball(waiting,1)]}],
    ['bat',position,970,{ball:[ball(waiting,0),ball(waiting,.18),ball(waiting,.5,pawLift),ball(waiting+(chaseFrom-waiting)*.45,.68,pawLift+3),ball(chaseFrom,1)]}],
-   ['chase',chaseTo,chaseTime,{frames:direction>0?rightFrames:leftFrames,cycle:800,loops:Infinity,ball:[ball(chaseFrom,0),ball(catchAt,.85),ball(catchAt,1)]}],
+   ['chase',chaseTo,chaseTime,{travel:'stride',cycle:800,loops:Infinity,ball:[ball(chaseFrom,0),ball(catchAt,.85),ball(catchAt,1)]}],
    ['pounce',landing,900,{path:[reach(chaseTo,0),reach(chaseTo,.125),reach(chaseTo+(landing-chaseTo)*.52,.42,22),reach(landing,.75),reach(landing,1)],ball:finishBall}],
   ];
   if(outcome==='catch'){
@@ -615,10 +659,8 @@ function connectPhoton(){
  function beginActivity(position){
   if(restsUntilHouse===0){
    restsUntilHouse=Math.random()<.65?1:2;
-   if(nextVisitIsPerch){
-    if(position<doorSpot())walkHome(position,porch=>visitPerch(porch,settle),1);
-    else visitPerch(position,settle);
-   }else visitHouse(position,settle);
+   if(nextVisitIsPerch)walkHome(position,porch=>visitPerch(porch,settle));
+   else visitHouse(position,settle);
    nextVisitIsPerch=!nextVisitIsPerch;
    return;
   }
@@ -631,13 +673,15 @@ function connectPhoton(){
   untilToy--;
   const name=chooseActivity();
   if(name==='relocate'){
-   faceOpenSpace(position,sprite.clientWidth*1.5);
-   const edge=activityEnd(direction,position);
-   const step=Math.min(Math.abs(edge-position),sprite.clientWidth*between(.7,1.45)/width*100);
-   const target=position+direction*step;
+   const target=yardSpot(between(3.2,5));
+   const step=Math.abs(target-position);
+   if(step*width/100<8){settle(position);return;}
+   direction=target>position?1:-1;
    playPoses(position,[['sniff',1250]],()=>{
     const duration=Math.max(1,step*width/100/58*1000);
-    playSegment('walk',position,target,duration,{frames:direction>0?rightFrames:leftFrames,cycle:1220,loops:Infinity},()=>settle(target));
+    playSegment('walk',position,target,duration,{travel:'stride',cycle:1220,loops:Infinity},()=>{
+     restAt(target,'sit',between(3500,7000),()=>walkHome(target,settle));
+    });
    });
   }else if(name==='nest')playPoses(position,[['knead',1650]],from=>settle(from,'nap'));
   else{
@@ -645,13 +689,14 @@ function connectPhoton(){
    playPoses(position,activities[name],settle);
   }
  }
- function walkHome(position,onArrival,side=Math.sign(position-doorSpot())||1){
-  afterWalkHome={onArrival,side};
-  const target=yardSpot(doorSpot()+side);
+ function walkHome(position,onArrival){
+  const target=yardSpot();
+  afterWalkHome=onArrival;
+  if(Math.abs(target-position)*width/100<1){onArrival(target);return;}
   direction=target>=position?1:-1;
   const speed=Math.max(36,Math.min(80,width*.085));
   const duration=Math.max(1,Math.abs(target-position)*width/100/speed*1000);
-  playSegment('walk-home',position,target,duration,{frames:direction>0?rightFrames:leftFrames,cycle:1200,loops:Infinity},()=>onArrival(target));
+  playSegment('walk-home',position,target,duration,{travel:'stride',cycle:1200,loops:Infinity},()=>onArrival(target));
  }
  function playOnPorch(position){
   restAt(position,'loaf',between(4500,8000),()=>{
@@ -672,25 +717,73 @@ function connectPhoton(){
    walkHome(position,playOnPorch);
   });
  }
+ function fallTime(lift){
+  return Math.min(400,Math.max(130,Math.sqrt(2*lift/1800)*1000));
+ }
+ function descentPath(from,to,lift,duration){
+  if(lift<=1)return;
+  const landAt=Math.min(.94,fallTime(lift)/duration);
+  const frames=[0,.25,.5,.75,1].map(t=>({
+   offset:landAt*t,transform:translation(from+(to-from)*landAt*t,lift*(1-t*t)),
+  }));
+  frames.push({offset:1,transform:translation(to)});
+  return frames;
+ }
+ function rushToDoor(position,lift){
+  const door=doorSpot(),delta=position-door;
+  // Start the doorway occlusion on the side Photon is approaching. Never run past the door to reach the usual yard.
+  const threshold=door+Math.sign(delta)*Math.min(Math.abs(delta),sprite.clientWidth*.55*100/width);
+  const distance=Math.abs(position-threshold)*width/100;
+  if(distance<.6&&lift<1){
+   visitHouse(position,settle,false,true);
+   return;
+  }
+  const duration=Math.max(1,distance/300*1000,lift>1?fallTime(lift):0);
+  const path=descentPath(position,threshold,lift,duration);
+  direction=Math.sign(door-position)||direction;
+  playSegment('refuge-run',position,threshold,duration,{travel:'stride',path,cycle:460,loops:Infinity},()=>{
+   visitHouse(threshold,settle,false,true);
+  });
+ }
+ function takeRefuge(position,lift){
+  refuge={announced:false,exit:null,rest:null};
+  parade.dataset.refuge='return';
+  escapeDirection=0;
+  waitingAtEdge=false;
+  parkedPointer=null;
+  lastThreat=null;
+  if(calmClock){calmClock.onfinish=null;calmClock.cancel();calmClock=null;}
+  if(houseVisit){houseVisit.hide(position);return;}
+  leavePerchVisit();
+  rushToDoor(position,lift);
+ }
+ function nearDoor(point){
+  if(!point)return false;
+  const box=house.getBoundingClientRect();
+  const dx=(point.x-box.left-box.width*doorCenter)/(sprite.clientWidth*.86);
+  const dy=(point.y-box.top-box.height*.64)/(sprite.clientHeight*.77);
+  return dx*dx+dy*dy<=1;
+ }
+ function releaseRefugeWhenSafe(){
+  if(!visible||document.hidden)return;
+  if(parade.dataset.refuge==='exit'&&nearDoor(pointer)){
+   houseVisit.hide(currentLocation().position);
+   return;
+  }
+  if(!refuge?.exit||nearDoor(pointer))return;
+  const leave=refuge.exit;
+  refuge.exit=null;
+  leave();
+ }
  function escapeLeg(position,action,landing,initialLift=0){
   const leaping=action==='leap';
   direction=escapeDirection;
   const target=leaping?landing:trackEnd(direction);
   const distance=Math.abs(target-position)/100*width;
   const duration=leaping?600:Math.max(1,distance/280*1000);
-  let path;
-  if(leaping)path=leapFrames(position,target,initialLift);
-  else if(initialLift>1){
-   const fallTime=Math.min(400,Math.max(130,Math.sqrt(2*initialLift/1800)*1000));
-   const landAt=Math.min(.8,fallTime/duration);
-   path=[0,.25,.5,.75,1].map(t=>({
-    offset:landAt*t,
-    transform:translation(position+(target-position)*landAt*t,initialLift*(1-t*t)),
-   }));
-   path.push({offset:1,transform:translation(target)});
-  }
-  const frames=leaping?jumpFrames:direction>0?rightFrames:leftFrames;
-  playSegment(action,position,target,duration,{path,frames,cycle:leaping?duration:480,loops:leaping?1:Infinity},()=>{
+  const path=leaping?leapFrames(position,target,initialLift):descentPath(position,target,initialLift,duration);
+  const gait=leaping?{row:'pounce',travel:'bound',base:!behaviorsReady}:{travel:'stride'};
+  playSegment(action,position,target,duration,{path,...gait,cycle:leaping?duration:480,loops:leaping?1:Infinity},()=>{
    if(leaping){escapeLeg(target,'sprint');return;}
    escapeDirection=0;
    if(fleeIfUnsafe())return;
@@ -711,13 +804,14 @@ function connectPhoton(){
   width=nextWidth;
   houseFloorWidth=nextFloorWidth;
   if(!movement){
-   visitHouse(yardSpot(perchSpot().position),playOnPorch,true);
+   visitHouse(yardSpot(),playOnPorch,true);
   }else{
    const {position,lift}=currentLocation();
    const fitted=onTrack(position);
-   if(resizeHouseVisit()||resizePerchVisit())return;
+   if(resizeHouseVisit()||resizePerchVisit()){if(refuge)releaseRefugeWhenSafe();return;}
+   if(refuge){rushToDoor(fitted,lift);return;}
    if(legType==='sprint')escapeLeg(fitted,'sprint',undefined,lift);
-   else if(legType==='walk-home')walkHome(fitted,afterWalkHome.onArrival,afterWalkHome.side);
+   else if(legType==='walk-home')walkHome(fitted,afterWalkHome);
    else if((waitingAtEdge||lookingBack())&&Math.abs(fitted-position)>.001)waitAtEdge(fitted);
    else if(!waitingAtEdge&&!lookingBack()&&legType!=='leap'&&(toyMotion||legType==='walk'||Math.abs(fitted-position)>.001||outsideRestArea(fitted)))settle(fitted);
   }
@@ -744,35 +838,15 @@ function connectPhoton(){
   speechMotion=null;
   speech.hidden=true;
   delete speech.dataset.mood;
-  if(speech.parentElement!==route)route.append(speech);
  }
- function showSpeech(mood,words,indoors=false){
-  if(speechMotion&&speech.dataset.mood===mood)return;
-  clearSpeech();
-  if(indoors)house.parentElement.append(speech);
-  speech.textContent=words;
-  speech.dataset.mood=mood;
+ function showAnger(){
+  speech.textContent='😾';
+  speech.dataset.mood='angry';
   speech.hidden=false;
-  speechShownAt=performance.now();
-  speechMotion=speech.animate([{opacity:0},{opacity:1,offset:.07},{opacity:1,offset:.84},{opacity:0}],{duration:2400,fill:'both'});
+  speechMotion=speech.animate([{opacity:0},{opacity:1,offset:.07},{opacity:1,offset:.82},{opacity:0}],{duration:1900,fill:'both'});
   speechMotion.onfinish=clearSpeech;
  }
- function offerPurr(){
-  if(!reliefDue&&speech?.dataset.mood!=='content')return;
-  const indoors=parade.dataset.houseStage==='inside';
-  const resting=['sit','loaf','groom','wash'].includes(legType);
-  const atHome=indoors||parade.dataset.perchStage==='rest'||(!houseVisit&&!waitingAtEdge&&!outsideRestArea(start));
-  if(!resting||!atHome){
-   if(speech?.dataset.mood==='content')clearSpeech();
-   return;
-  }
-  if(reliefDue){
-   reliefDue=false;
-   showSpeech('content','Purr…',indoors);
-  }
- }
  function restartCalmClock(){
-  reliefDue=false;
   if(calmClock){
    calmClock.currentTime=0;
    calmClock.play();
@@ -783,26 +857,29 @@ function connectPhoton(){
   calmClock.onfinish=()=>{
    calmClock.cancel();
    calmClock=null;
-   reliefDue=chaseCount>=2;
    chaseCount=0;
-   if(visible&&!document.hidden)offerPurr();
   };
  }
- function reactToChase(input,point,time){
-  if(!speech||!input||time-lastChaseAt<900)return;
+ function countChase(input,point,time){
+  if((input!=='mouse'&&input!=='touch')||time-lastChaseAt<900)return false;
   // A stationary cursor can still trigger a safety dodge as Photon walks past it.
-  if(input==='mouse'&&(!movedAway||time-point.movedAt>700))return;
-  chaseCount=Math.min(3,chaseCount+1);
+  if(input==='mouse'&&(!movedAway||time-point.movedAt>700))return false;
   lastChaseAt=time;
   lastChasePoint=point;
   movedAway=input!=='mouse';
-  const [mood,words]=[['startled','Huh?'],['annoyed','Hey!'],['angry','Hiss!']][chaseCount-1];
-  restartCalmClock();
-  showSpeech(mood,words);
+  chaseCount++;
+  if(chaseCount<3)restartCalmClock();
+  return true;
  }
  function dodge(pointerOffset,point=null,time=performance.now(),input){
-  if(!movement||legType==='leap')return false;
+  if(!movement||refuge)return false;
   const {position,lift}=currentLocation();
+  if(chaseCount===2&&countChase(input,point,time)){
+   takeRefuge(position,lift);
+   return true;
+  }
+  if((input==='mouse'||input==='touch')&&time<nextDodge)return false;
+  if(legType==='leap')return false;
   const threatX=position*width/100+pointerOffset;
   const leftDistance=Math.abs(threatX-trackEnd(-1)*width/100);
   const rightDistance=Math.abs(threatX-trackEnd(1)*width/100);
@@ -818,7 +895,7 @@ function connectPhoton(){
   const movedAhead=point&&lastThreat&&Math.abs(point.x-lastThreat.x)>sprite.clientWidth*.65;
   const mustLeap=ahead>2&&(newCourse||armed||movedAhead);
   if(!newCourse&&!mustLeap)return false;
-  reactToChase(input,point,time);
+  if(chaseCount<2)countChase(input,point,time);
   waitingAtEdge=false;
   leaveHouseVisit();
   leavePerchVisit();
@@ -836,18 +913,18 @@ function connectPhoton(){
   return true;
  }
  function checkProximity(point,time,touch=false){
-  if(!movement)return false;
+  if(!movement||refuge)return false;
   if(!touch&&parkedPointer){
    if(Math.hypot(point.x-parkedPointer.x,point.y-parkedPointer.y)<4)return false;
    parkedPointer=null;
   }
-  if(legType==='leap')return false;
+  if(legType==='leap'&&chaseCount<2)return false;
   const box=sprite.getBoundingClientRect();
   const dx=point.x-box.left-box.width/2,dy=point.y-box.top-box.height/2;
   const rx=box.width/2+30,ry=box.height/2+18;
   const distance=(dx/rx)**2+(dy/ry)**2;
   if(distance>1.65)armed=true;
-  if(distance<=1&&(armed||touch||escapeDirection)&&time>=nextDodge){
+  if(distance<=1&&(armed||touch||escapeDirection)&&(time>=nextDodge||chaseCount===2)){
    if(dodge(dx,point,time,touch?'touch':'mouse'))armed=false;
   }else if(lookingBack()&&distance<=4&&!safeToRest()){
    dodge(dx,point,time);
@@ -878,12 +955,18 @@ function connectPhoton(){
  },{passive:true});
  window.addEventListener('scroll',watchPointer,{passive:true});
  document.addEventListener('pointerout',event=>{
-  if(!event.relatedTarget){pointer=null;parkedPointer=null;lastThreat=null;armed=true;}
+  if(!event.relatedTarget){
+   pointer=null;parkedPointer=null;lastThreat=null;armed=true;
+   if(refuge)releaseRefugeWhenSafe();
+  }
  },{passive:true});
  document.addEventListener('pointerdown',event=>{
   if(event.pointerType==='touch'&&visible&&!document.hidden){
    pointer=null;
-   checkProximity({x:event.clientX,y:event.clientY},performance.now(),true);
+   const point={x:event.clientX,y:event.clientY};
+   if(refuge?.rest&&nearDoor(point)){refuge.rest();return;}
+   if(refuge&&parade.dataset.refuge==='exit'&&nearDoor(point)){houseVisit.hide(currentLocation().position);return;}
+   checkProximity(point,performance.now(),true);
   }
  },{passive:true});
  sprite.addEventListener('click',event=>{

@@ -296,11 +296,13 @@ html:not(.nav-disclosures-ready) #main-nav .nav-item:is(:hover,:focus-within) .n
 .photon-parade+.site-footer{margin-top:0}
 .photon-house-floor{height:100%;display:flex;align-items:flex-end}
 .photon-house-floor::before,.photon-house-floor::after{content:"";flex:1 1 0}
-.photon-house-floor::before{flex-grow:var(--house-position,.5)}
+.photon-house-floor::before{flex-basis:min(42%,calc(var(--photon-width)*2.35));flex-grow:var(--house-position,.5)}
 .photon-house-floor::after{flex-grow:calc(1 - var(--house-position,.5))}
-.photon-cottage{position:relative;flex:none;height:var(--cottage-height);aspect-ratio:504/291}
+.photon-cottage{--door-center:30.75%;position:relative;flex:none;height:var(--cottage-height);aspect-ratio:504/291}
 .photon-house{display:block;width:100%;height:100%}
-.photon-house-eyes{display:none;position:absolute;top:58%;left:29.9%;width:17%;height:8%;justify-content:space-between;transform:translateX(-50%);pointer-events:none}
+/* Ground traffic passes behind the furniture. Door and perch visits use their own foreground. */
+.photon-parade:not([data-house-stage]):not([data-perch-stage]):not([data-refuge]) .photon-house{position:relative;z-index:1}
+.photon-house-eyes{display:none;position:absolute;top:47%;left:var(--door-center);width:17%;height:8%;justify-content:space-between;transform:translateX(-50%);pointer-events:none}
 .photon-house-eyes::before,.photon-house-eyes::after{content:"";width:36%;height:100%;border-radius:48% 54% 50% 50%;background:radial-gradient(circle at 31% 27%,#fff 0 12%,transparent 17%),radial-gradient(ellipse 20% 56% at 49% 53%,#170f33 80%,transparent 98%),#7cf4ee}
 .photon-parade[data-house-stage="inside"] .photon-house-eyes{display:flex;animation:photon-blink 6.4s linear infinite;animation-play-state:paused}
 .photon-parade[data-house-stage="inside"][data-playing] .photon-house-eyes{animation-play-state:running}
@@ -724,19 +726,15 @@ html:has(.publication-viewer[open]){overflow:hidden;overscroll-behavior:none}
  .professor-card>img{width:96px;height:120px}
 }
 .photon-speech{
- --speech-fill:#f5f9fc;--speech-line:#9aabba;
- position:absolute;left:calc(var(--photon-width) * .5);bottom:calc(100% - var(--photon-width) * .08);
- transform:translateX(-50%);box-sizing:border-box;max-width:calc(var(--photon-width) * 1.3);
- padding:4px 7px;border:1px solid var(--speech-line);border-radius:9px;
- background:var(--speech-fill);color:#26384c;box-shadow:0 1px 3px #1c2c441a;
- font:600 12px/1.15 var(--sans);white-space:nowrap;pointer-events:none;user-select:none;
+ --speech-fill:#fff8f3;--speech-line:#c9ac99;
+ position:absolute;left:var(--door-center);bottom:77%;z-index:1;
+ transform:translateX(-50%);box-sizing:border-box;width:31px;padding:3px 0 4px;
+ border:1px solid var(--speech-line);border-radius:9px;text-align:center;
+ background:var(--speech-fill);color:#633c2d;box-shadow:0 1px 3px #1c2c441a;
+ font:17px/1.1 "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;pointer-events:none;user-select:none;
 }
 .photon-speech::after{
  content:'';position:absolute;left:calc(50% - 3px);bottom:-4px;width:5px;height:5px;
  border-right:1px solid var(--speech-line);border-bottom:1px solid var(--speech-line);
  background:var(--speech-fill);transform:rotate(45deg);
 }
-.photon-speech[data-mood="annoyed"]{--speech-fill:#fff5df;--speech-line:#b99454;color:#623f11}
-.photon-speech[data-mood="angry"]{--speech-fill:#fff0ed;--speech-line:#bb827b;color:#793932}
-.photon-speech[data-mood="content"]{--speech-fill:#eff8f5;--speech-line:#86aaa0;color:#2e5148}
-.photon-cottage>.photon-speech{left:30%;bottom:77%}
