@@ -99,7 +99,12 @@ for(const category of data.research){
   if(topic.focus!==undefined)assert(Array.isArray(topic.focus)&&topic.focus.every(value=>typeof value==='string'&&value.trim()),`Invalid research focus: ${topic.id}`);
  }
 }
-for(const page of [...pages,...data.news.map(n=>'post-'+n.id)]){const html=render(data,page);assert.equal((html.match(/<h1\b/g)||[]).length,1,`${page}: one h1 required`);assert(html.includes('id="main"'),`${page}: main missing`);}
+for(const page of [...pages,...data.news.map(n=>'post-'+n.id),'404']){
+ const html=render(data,page);
+ assert.equal((html.match(/<h1\b/g)||[]).length,1,`${page}: one h1 required`);
+ assert(html.includes('id="main"'),`${page}: main missing`);
+ assert.equal(html.includes('id="photon-template"'),!['people','students','research','404'].includes(page),`${page}: unexpected mascot availability`);
+}
 const citations=[...render(data,'publications').matchAll(/<p class="pub-journal">(.*?)<\/p>/g)].map(match=>match[1].replace(/<[^>]+>/g,''));
 assert.deepEqual(citations,sortedPublications(data).map(p=>escapeHTML(p.journal)),'Citation formatting must preserve every journal, volume, page and year');
 for(const post of data.news){

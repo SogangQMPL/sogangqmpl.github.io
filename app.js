@@ -143,165 +143,91 @@ function connectArchiveReturn(){
   if(!nav.hidden)nav.querySelectorAll('a').forEach(link=>setPostCategory(link,category));
  });
 }
-function connectResearchNavigation(){
- const nav=document.querySelector('.research-jump');
- if(!nav)return;
- const layout=nav.parentElement;
- const researchPage=nav.closest('main');
- const footer=document.querySelector('.site-footer');
- const areas=[...nav.querySelectorAll('a[data-area]')].map(link=>({
-  link,
-  section:document.getElementById(link.dataset.area),
-  topics:[...link.parentElement.querySelectorAll('a[data-topic]')].map(topicLink=>({
-   link:topicLink,
-   section:document.getElementById(topicLink.dataset.topic),
-  })).filter(topic=>topic.section),
- })).filter(area=>area.section);
- if(!areas.length)return;
-
- let frame=null,currentLink=null,currentTopicLink=null;
- function updateCurrentArea(){
-  frame=null;
-  // The flag, its gap to the article, and its focus outline must fit in the actual gutter.
-  const layoutBounds=layout.getBoundingClientRect();
-  const gutter=mobileNavigation.matches?0:layoutBounds.left;
-  const rail=gutter>=188?'full':null;
-  if(rail!==layout.getAttribute('data-research-rail')){
-   if(rail)layout.setAttribute('data-research-rail',rail);
-   else layout.removeAttribute('data-research-rail');
-  }
-  const root=document.documentElement;
-  if(rail){
-   const railWidth=parseFloat(getComputedStyle(layout).getPropertyValue('--research-rail-width'));
-   // Give the article most of the extra space while keeping the flags inside the screen.
-   const spareGutter=gutter-railWidth;
-   const gap=Math.min(80,spareGutter-8,spareGutter*.75);
-   const left=`${Math.round(spareGutter-gap)}px`;
-   if(nav.style.getPropertyValue('--research-rail-left')!==left)nav.style.setProperty('--research-rail-left',left);
-   // Size from the normal inset; footer clearance must not change max-height.
-   const startTop=layoutBounds.top+window.scrollY;
-   const navHeight=Math.ceil(Math.max(nav.scrollHeight,nav.getBoundingClientRect().height));
-   const top=Math.round(Math.max(16,Math.min(startTop,root.clientHeight-navHeight-16)));
-   const inset=`${top}px`;
-   if(nav.style.getPropertyValue('--research-rail-top')!==inset)nav.style.setProperty('--research-rail-top',inset);
-   const renderedHeight=nav.getBoundingClientRect().height;
-   const shift=footer?Math.min(0,Math.floor(footer.getBoundingClientRect().top-16-top-renderedHeight)):0;
-   const footerShift=`${shift}px`;
-   if(nav.style.getPropertyValue('--research-rail-footer-shift')!==footerShift)nav.style.setProperty('--research-rail-footer-shift',footerShift);
-  }else{
-   const offset=`${Math.ceil(nav.getBoundingClientRect().height)}px`;
-   if(layout.style.getPropertyValue('--research-jump-offset')!==offset)layout.style.setProperty('--research-jump-offset',offset);
-  }
-  const readingLine=rail?96:Math.max(60,nav.getBoundingClientRect().bottom+32);
-  const atBottom=window.scrollY>0&&root.scrollHeight-root.clientHeight-window.scrollY<=2;
-  const current=atBottom?areas.at(-1):areas.findLast(area=>area.section.getBoundingClientRect().top<=readingLine)||areas[0];
-  if(current.link!==currentLink){
-   currentLink?.removeAttribute('aria-current');
-   currentLink=current.link;
-   currentLink.setAttribute('aria-current','location');
-  }
-  const topic=(rail||!mobileNavigation.matches)?(atBottom?current.topics.at(-1):current.topics.findLast(item=>item.section.getBoundingClientRect().top<=readingLine)):null;
-  const topicLink=topic?.link||null;
-  if(topicLink!==currentTopicLink){
-   currentTopicLink?.removeAttribute('aria-current');
-   currentTopicLink=topicLink;
-   currentTopicLink?.setAttribute('aria-current','location');
-  }
-  if(rail&&nav.scrollHeight>nav.clientHeight){
-   const bounds=nav.getBoundingClientRect();
-   let active=currentLink.parentElement.getBoundingClientRect();
-   if(active.height>nav.clientHeight-12)active=(currentTopicLink||currentLink).getBoundingClientRect();
-   if(active.top<bounds.top+6)nav.scrollTop+=active.top-bounds.top-6;
-   else if(active.bottom>bounds.bottom-6)nav.scrollTop+=active.bottom-bounds.bottom+6;
-  }
- }
- function scheduleUpdate(){
-  if(frame===null)frame=requestAnimationFrame(updateCurrentArea);
- }
-
- updateCurrentArea();
- window.addEventListener('scroll',scheduleUpdate,{passive:true});
- for(const event of ['resize','load','pageshow','hashchange'])window.addEventListener(event,scheduleUpdate);
- if(typeof ResizeObserver==='function'){
-  const observer=new ResizeObserver(scheduleUpdate);
-  observer.observe(nav);
-  if(researchPage)observer.observe(researchPage);
-  if(footer)observer.observe(footer);
-  for(const area of areas)observer.observe(area.section);
- }
-}
 function connectPhoton(){
  const template=document.getElementById('photon-template');
  if(!template)return;
- if(Math.random()>=0.5){
+ const parade=template.content.firstElementChild;
+ const route=parade.querySelector('.photon-route');
+ const sprite=parade.querySelector('.photon-sprite');
+ if(Math.random()>=0.5||typeof sprite.animate!=='function'){
   template.remove();
   return;
  }
- const parade=template.content.firstElementChild;
  template.replaceWith(parade);
- const route=parade.querySelector('.photon-route');
- const sprite=parade.querySelector('.photon-sprite');
- if(typeof sprite.animate!=='function')return;
 
- // Each frame keeps its cell registration from the original Photon sprite sheet.
- const running=Array(8).fill(120);
- const jump=[140,140,140,140,280];
- const itinerary=[
-  {end:38,row:1,timing:running},
-  {end:38,row:3,timing:jump,duration:840},
-  {end:96,row:1,timing:running},
-  {end:61,row:2,timing:running},
-  {end:61,row:3,timing:jump,duration:840},
-  {end:4,row:2,timing:running},
- ];
- const loop={duration:1,iterations:Infinity};
- const animations=[route.animate([],loop),sprite.animate([],loop)];
- let routeWidth=-1;
- function updateRoute(){
-  const width=route.clientWidth;
-  if(!width||width===routeWidth)return;
-  routeWidth=width;
-
-  // Keep the same ground speed on narrow and wide screens, and the same jump timing.
-  const pixelsPerSecond=85;
-  let start=4;
-  const stops=itinerary.map(stop=>{
-   const distance=width*Math.abs(stop.end-start)/100;
-   start=stop.end;
-   const duration=stop.duration??Math.max(120,Math.round(distance/pixelsPerSecond*1000));
-   return {...stop,duration};
-  });
-  const duration=stops.reduce((total,stop)=>total+stop.duration,0);
-  const positions=[{transform:'translateX(4%)',offset:0}];
-  const frames=[];
-  let elapsed=0;
-  for(const stop of stops){
-   let frame=0;
-   for(let time=0;time<stop.duration;time+=stop.timing[frame],frame=(frame+1)%stop.timing.length){
-    const backgroundPosition=`${frame/7*100}% ${stop.row/3*100}%`;
-    frames.push({backgroundPosition,offset:(elapsed+time)/duration,easing:'steps(1, end)'});
-   }
-   elapsed+=stop.duration;
-   positions.push({transform:`translateX(${stop.end}%)`,offset:elapsed/duration});
-  }
-  frames.push({...frames[0],offset:1});
-  const progress=animations[0].effect.getComputedTiming().progress??0;
-  for(const [animation,keyframes] of [[animations[0],positions],[animations[1],frames]]){
-   animation.effect.setKeyframes(keyframes);
-   animation.effect.updateTiming({duration});
-   animation.currentTime=duration*progress;
-  }
+ // Sprite-sheet rows are registered to the same baseline in both directions.
+ function frame(column,row,offset){
+  return {backgroundPosition:`${column/7*100}% ${row/3*100}%`,offset,easing:'steps(1, end)'};
  }
- updateRoute();
- if(typeof ResizeObserver==='function')new ResizeObserver(updateRoute).observe(route);
- else window.addEventListener('resize',updateRoute);
+ const runningFrames=row=>Array.from({length:9},(_,i)=>frame(i%8,row,i/8));
+ const rightFrames=runningFrames(1),leftFrames=runningFrames(2);
+ const jumpFrames=[0,1,2,3,4,4].map((col,i)=>frame(col,3,i===5?1:i/6));
+
+ let width=0,direction=1,start=4,end=4,speed=85;
+ let movement,pose;
  let visible=typeof IntersectionObserver!=='function';
  function syncPlayback(){
-  for(const animation of animations){
-   if(!visible||document.hidden)animation.pause();
-   else animation.play();
+  if(!movement)return;
+  for(const animation of [movement,pose]){
+   if(visible&&!document.hidden)animation.play();
+   else animation.pause();
   }
  }
+ function travelTime(){
+  return Math.max(1,Math.abs(end-start)/100*width/speed*1000);
+ }
+ function startLeg(position,action){
+  if(movement){
+   movement.onfinish=null;
+   movement.cancel();
+   pose.cancel();
+  }
+  if(position<=4)direction=1;
+  if(position>=96)direction=-1;
+  const edge=direction>0?96:4;
+  const jumpAt=direction>0?38:61;
+  const jumping=action==='jump',sprinting=action==='sprint';
+  start=position;
+  speed=sprinting?280:85;
+  if(jumping)end=start;
+  else if(sprinting){
+   // Sprint for up to 1.2 seconds, turning naturally on reaching the edge.
+   const destination=start+direction*100*speed*1.2/width;
+   end=direction>0?Math.min(edge,destination):Math.max(edge,destination);
+  }else end=(jumpAt-start)*direction>0?jumpAt:edge;
+
+  const duration=jumping?840:travelTime();
+  movement=route.animate([{transform:`translateX(${start}%)`},{transform:`translateX(${end}%)`}],{duration,fill:'both'});
+  const frames=jumping?jumpFrames:direction>0?rightFrames:leftFrames;
+  pose=sprite.animate(frames,{duration:jumping?840:sprinting?480:960,iterations:jumping?1:Infinity,fill:'both'});
+  movement.onfinish=()=>startLeg(end,action==='walk'&&end===jumpAt?'jump':'walk');
+  syncPlayback();
+ }
+ function resizeRoute(){
+  const nextWidth=route.clientWidth;
+  if(!nextWidth||nextWidth===width)return;
+  width=nextWidth;
+  if(!movement)startLeg(4,'walk');
+  else if(start!==end){
+   const progress=movement.effect.getComputedTiming().progress??0;
+   const duration=travelTime();
+   movement.effect.updateTiming({duration});
+   movement.currentTime=progress*duration;
+  }
+ }
+ sprite.addEventListener('pointerdown',event=>{
+  if(event.button===0)sprite.setPointerCapture(event.pointerId);
+ });
+ sprite.addEventListener('click',()=>{
+  if(!movement)return;
+  const progress=movement.effect.getComputedTiming().progress??0;
+  const position=start+(end-start)*progress;
+  direction*=-1;
+  startLeg(position,'sprint');
+ });
+ resizeRoute();
+ if(typeof ResizeObserver==='function')new ResizeObserver(resizeRoute).observe(route);
+ else window.addEventListener('resize',resizeRoute);
  document.addEventListener('visibilitychange',syncPlayback);
  if(typeof IntersectionObserver==='function'){
   const observer=new IntersectionObserver(([entry])=>{
@@ -310,7 +236,6 @@ function connectPhoton(){
   });
   observer.observe(parade);
  }
- syncPlayback();
 }
 
 function connect() {
@@ -497,7 +422,6 @@ function connect() {
   window.addEventListener('pageshow',()=>filterNews(categoryFromURL()));
  }
  connectArchiveReturn();
- connectResearchNavigation();
  connectPhoton();
 }
 connect();
