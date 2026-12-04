@@ -178,7 +178,6 @@ function connectPhoton(){
    behaviorSheet=new Image();
    behaviorSheet.onload=()=>{
     behaviorsReady=true;
-    if(legType==='walk')startLeg(currentLocation().position,'walk');
     if(visible&&!document.hidden)loadBehaviors();
    };
    behaviorSheet.src=sprite.dataset.behaviors;
@@ -199,23 +198,13 @@ function connectPhoton(){
    return last;
   };
  }
- const linger=()=>Math.random()<.42?Math.floor(between(2,5)):1;
- const routines={
-  observe:()=>[['sniff',1700],['sit',between(1400,1900),linger()],['look',between(1600,2300)],['tail-wrap',1700]],
-  groom:()=>[['sit',1000],['groom',between(1200,1550),2],['wash',between(1250,1700)],['look',1050]],
-  stretch:()=>[['loaf',between(1900,2600),linger()],['stretch',between(1450,1950)],['sit',1200]],
-  sleep:()=>{
-   const stages=[['knead',between(1350,1750),2],['loaf',1750,linger()],['nap',between(1900,2550),Math.floor(between(3,9))]];
-   if(Math.random()<.6)stages.push(['dream',between(1200,1750)]);
-   return [...stages,['wake',1650],['rub-eyes',1500]];
-  },
- };
- const chooseRest=shuffledChoice(Object.keys(routines)),chooseToy=shuffledChoice(['catch','miss','nudge']);
- let untilToy=Math.random()<.4?0:1,walkBeforeRest=between(85,155),patrol='walk',easeIntoRun=false;
+ const chooseActivity=shuffledChoice(['observe','groom','stretch','nest','relocate']);
+ const chooseToy=shuffledChoice(['catch','miss','nudge']);
+ let untilToy=Math.random()<.45?0:1;
 
  let width=0,patrolWidth=0,direction=1,start=4,end=4;
  let movement,pose,toyMotion,legType;
- let pointer=null,pointerFrame=0,armed=true,nextDodge=0,retreating=false,lastThreat=null;
+ let pointer=null,pointerFrame=0,armed=true,nextDodge=0,lastThreat=null;
  let escapeDirection=0,nextTurn=0;
  let visible=typeof IntersectionObserver!=='function';
  function watchPointer(){
@@ -258,7 +247,7 @@ function connectPhoton(){
   legType=action;
   parade.dataset.action=action;
   const reaction=Object.hasOwn(reactionFrames,action);
-  const custom=reaction||Object.hasOwn(behaviorFrames,action);
+  const custom=!options.base&&(reaction||Object.hasOwn(behaviorFrames,action));
   sprite.classList.toggle('photon-acting',custom);
   sprite.classList.toggle('photon-facing-left',custom&&direction<0);
   art.style.backgroundImage=custom?`url("${(reaction?reactionSheet:behaviorSheet).src}")`:originalSheet;
@@ -283,9 +272,6 @@ function connectPhoton(){
   const stages=available.map(([name,cycle,loops=1])=>[name,position,cycle*loops,{cycle,loops}]);
   playSequence(position,stages,onfinish);
  }
- function patrolSpeed(action){
-  return (action==='run'?75:59)+7*Math.min(width/700,1);
- }
  function trackEnd(side,escaping=false){
   // The 144px art cell extends a quarter of the 96px hitbox on each side.
   const artInset=sprite.clientWidth/4;
@@ -293,19 +279,37 @@ function connectPhoton(){
   const inset=Math.min(49,margin/width*100);
   return side>0?100-inset:inset;
  }
- function roam(position,rested=false){
-  const longerRun=Math.random()<(rested ? 0.38 : 0.22);
-  easeIntoRun=rested&&longerRun;
-  patrol=longerRun&&!easeIntoRun?'run':'walk';
-  const seconds=easeIntoRun?between(1.6,2.5):patrol==='run'?between(5.5,9.5):between(3.2,6.2);
-  walkBeforeRest=patrolSpeed(patrol)*seconds;
-  startLeg(position,patrol);
+ function settle(position,preferred){
+  // Long holds share one native timeline with a few short blinks or breaths. No idle JavaScript clock is needed.
+  const base=!behaviorsReady;
+  const action=base?'sit':preferred||(Math.random()<.56?'loaf':'sit');
+  const asleep=action==='nap';
+  const duration=asleep?between(52000,95000):between(24000,49000);
+  const row=base?0:behaviors.indexOf(action),rows=base?3:11;
+  const columns=base?[0,1,2,3,4,5,0]:[0,1,2,3,4,5,6,7,0];
+  const frames=[frame(0,row,0,rows)];
+  const gesture=asleep?1500:action==='loaf'?900:650;
+  for(let at=between(6000,10000);at+gesture<duration;at+=gesture+between(10000,18000)){
+   columns.forEach((column,i)=>frames.push(frame(column,row,(at+gesture*i/(columns.length-1))/duration,rows)));
+  }
+  frames.push(frame(0,row,1,rows));
+  playSegment(action,position,position,duration,{frames,base},()=>{
+   if(!behaviorsReady){settle(position);return;}
+   if(asleep){
+    const waking=[['wake',1500],['rub-eyes',1250]];
+    if(Math.random()<.45)waking.unshift(['dream',1200]);
+    playPoses(position,waking,beginActivity);
+   }else beginActivity(position);
+  });
+ }
+ function faceOpenSpace(position,needed){
+  const room=direction*(trackEnd(direction,true)-position)*width/100;
+  if(room<needed)direction*=-1;
  }
  function playToy(position){
   const outcome=reactionsReady?chooseToy():'classic';
-  const room=Math.abs(trackEnd(direction)-position)*width/100;
-  if(room<Math.min(width*.46,sprite.clientWidth*3.4))direction*=-1;
-  const edge=trackEnd(direction);
+  faceOpenSpace(position,Math.min(width*.46,sprite.clientWidth*3.4));
+  const edge=trackEnd(direction,true);
   const span=direction*Math.min(Math.abs(edge-position)*.74,sprite.clientWidth*between(2.5,3.6)/width*100);
   // Contact points use the original 96×104 drawing coordinates. The toy's CSS center is 7px above the floor.
   const body=direction*sprite.clientWidth/width*100;
@@ -328,7 +332,7 @@ function connectPhoton(){
     ['nudge',nudgeAt,1450,{path:[{transform:translation(position),offset:0},{transform:translation(nudgeAt),offset:.5},{transform:translation(nudgeAt),offset:1}],ball:[ball(nose,0),ball(nose,.5),ball(rolling,1)]}],
     ['chin-watch',nudgeAt,2450,{ball:[ball(rolling,0),ball(stopped,.65),ball(stopped,.84),ball(stopped,1,floorLift,0)]}],
    ];
-   playSequence(position,stages,roam);
+   playSequence(position,stages,settle);
    return;
   }
   const chaseTime=Math.max(560,Math.abs(chaseTo-position)/100*width/125*1000);
@@ -348,91 +352,51 @@ function connectPhoton(){
    const chest=landing+offsetAt(87),lift=liftAt(83);
    stages.push(['hug',landing,2600,{ball:[ball(catchAt,0),ball(chest,.24,lift),ball(chest,.84,lift),ball(chest,1,lift,0)]}]);
   }else if(outcome==='miss')stages.push(['search',landing,1850,{}]);
-  playSequence(position,stages,roam);
+  playSequence(position,stages,settle);
  }
- function beginRoutine(position){
+ function beginActivity(position){
   if(untilToy===0){
-   untilToy=Math.random()<.5?1:2;
+   untilToy=Math.random()<.65?1:2;
    playToy(position);
    return;
   }
   untilToy--;
-  const name=chooseRest();
-  playPoses(position,routines[name](),from=>roam(from,name==='sleep'));
- }
- function startLeg(position,action,landing,initialLift=0){
-  const jumping=action==='jump',leaping=action==='leap',sprinting=action==='sprint';
-  if(leaping||sprinting)direction=escapeDirection;
-  else if(position<=trackEnd(-1)+.001)direction=1;
-  else if(position>=trackEnd(1)-.001)direction=-1;
-  const edge=trackEnd(direction,leaping||sprinting);
-  const jumpAt=((width-patrolWidth)/2+patrolWidth*(direction>0 ? .38 : .61))/width*100;
-  const patrolling=action==='walk'||action==='run';
-  const returning=patrolling&&(position<trackEnd(-1)-.001||position>trackEnd(1)+.001);
-  const speed=sprinting?280:patrolSpeed(action);
-  let target;
-  if(leaping)target=landing;
-  else if(jumping)target=position;
-  else if(sprinting)target=edge;
-  else if(returning)target=trackEnd(-direction);
+  const name=chooseActivity();
+  if(name==='relocate'){
+   faceOpenSpace(position,sprite.clientWidth*1.5);
+   const edge=trackEnd(direction,true);
+   const step=Math.min(Math.abs(edge-position),sprite.clientWidth*between(.7,1.45)/width*100);
+   const target=position+direction*step;
+   playPoses(position,[['sniff',1250]],()=>{
+    const duration=Math.max(1,step*width/100/58*1000);
+    playSegment('walk',position,target,duration,{frames:direction>0?rightFrames:leftFrames,cycle:1220,loops:Infinity},()=>settle(target));
+   });
+  }else if(name==='nest')playPoses(position,[['knead',1650]],from=>settle(from,'nap'));
   else{
-   target=action==='walk'&&(jumpAt-position)*direction>0?jumpAt:edge;
-   if(behaviorsReady){
-    const step=Math.min(Math.abs(target-position),walkBeforeRest/width*100);
-    target=position+direction*step;
-   }
+   const activities={observe:[['listen',1200],['look',1500],['tail-wrap',1300]],groom:[['groom',1200,2],['wash',1300]],stretch:[['stretch',1750]]};
+   playPoses(position,activities[name],settle);
   }
-
+ }
+ function escapeLeg(position,action,landing,initialLift=0){
+  const leaping=action==='leap';
+  direction=escapeDirection;
+  const target=leaping?landing:trackEnd(direction,true);
   const distance=Math.abs(target-position)/100*width;
-  const duration=leaping?600:jumping?840:Math.max(1,distance/speed*1000);
+  const duration=leaping?600:Math.max(1,distance/280*1000);
   let path;
   if(leaping)path=leapFrames(position,target,initialLift);
   else if(initialLift>1){
    const landAt=Math.min(.8,130/duration);
    path=[{transform:translation(position,initialLift),offset:0},{transform:translation(position+(target-position)*landAt),offset:landAt},{transform:translation(target),offset:1}];
   }
-  const airborne=jumping||leaping;
-  const frames=airborne?jumpFrames:direction>0?rightFrames:leftFrames;
-  const cycle=airborne?duration:sprinting?480:action==='run'?870:1220;
-  playSegment(action,position,target,duration,{path,frames,cycle,loops:airborne?1:Infinity},()=>{
-   if(leaping){startLeg(target,'sprint');return;}
-   if(sprinting){
-    escapeDirection=0;
-    const threat=pointer||lastThreat;
-    if(threat&&!safeToRest()){
-     const box=sprite.getBoundingClientRect();
-     dodge(threat.x-box.left-box.width/2,threat);
-     return;
-    }
-   }
-   if(patrolling&&!returning&&behaviorsReady)walkBeforeRest-=distance;
-   if(retreating&&safeToRest()){
-    retreating=false;
-    if(reactionsReady){
-     playPoses(target,[['glance-back',1350]],from=>{
-      if(safeToRest())playPoses(from,[['shake',980]],roam);
-      else{retreating=true;startLeg(from,'walk');}
-     });
-     return;
-    }
-   }else if(retreating)walkBeforeRest=Math.max(walkBeforeRest,patrolSpeed('walk')*2);
-   const resume=()=>{
-    if(patrolling&&behaviorsReady&&walkBeforeRest<1){
-     if(easeIntoRun){
-      easeIntoRun=false;
-      patrol='run';
-      walkBeforeRest=patrolSpeed(patrol)*between(5.5,9.5);
-      startLeg(target,patrol);
-     }else beginRoutine(target);
-     return;
-    }
-    startLeg(target,!retreating&&action==='walk'&&Math.abs(target-jumpAt)<.001?'jump':patrol);
-   };
-   if(patrolling&&!retreating&&reactionsReady&&Math.abs(target-edge)<.001&&(action==='walk'||walkBeforeRest<width*.35)){
-    playPoses(target,[['listen',between(1250,1800)]],resume);
-   }else{
-    resume();
-   }
+  const frames=leaping?jumpFrames:direction>0?rightFrames:leftFrames;
+  playSegment(action,position,target,duration,{path,frames,cycle:leaping?duration:480,loops:leaping?1:Infinity},()=>{
+   if(leaping){escapeLeg(target,'sprint');return;}
+   escapeDirection=0;
+   if(fleeIfUnsafe())return;
+   const recovery=[['glance-back',1200]];
+   if(Math.random()<.36)recovery.push(['shake',900]);
+   playPoses(target,recovery,from=>{if(!fleeIfUnsafe())settle(from);});
   });
  }
  function currentLocation(){
@@ -443,18 +407,18 @@ function connectPhoton(){
   const nextWidth=route.clientWidth;
   const nextPatrolWidth=footerInner?Math.min(nextWidth,Math.max(1,footerInner.clientWidth-sprite.clientWidth)):nextWidth;
   if(!nextWidth||(nextWidth===width&&nextPatrolWidth===patrolWidth))return;
-  if((legType==='walk'||legType==='run')&&behaviorsReady&&start>=trackEnd(-1)-.001&&start<=trackEnd(1)+.001){
-   const progress=movement.effect.getComputedTiming().progress??0;
-   walkBeforeRest=Math.max(1,walkBeforeRest-Math.abs(end-start)/100*width*progress);
-  }
   width=nextWidth;
   patrolWidth=nextPatrolWidth;
-  if(!movement)startLeg(trackEnd(-1),'walk');
-  // Toy and paw use pixel-sized contact offsets. On rotation, start a new walk from the visible position.
-  else if(toyMotion)roam(currentLocation().position);
-  else if(legType==='sprint'||legType==='walk'||legType==='run'){
+  if(!movement){
+   const left=trackEnd(-1),right=trackEnd(1);
+   const position=left+(right-left)*between(.12,.88);
+   direction=position<50?1:-1;
+   settle(position);
+  }else{
    const {position,lift}=currentLocation();
-   startLeg(position,legType,undefined,lift);
+   const fitted=Math.max(trackEnd(-1,true),Math.min(trackEnd(1,true),position));
+   if(legType==='sprint')escapeLeg(fitted,'sprint',undefined,lift);
+   else if(legType!=='leap'&&(toyMotion||legType==='walk'||Math.abs(fitted-position)>.001))settle(fitted);
   }
   watchPointer();
  }
@@ -465,6 +429,12 @@ function connectPhoton(){
   const dx=threat.x-box.left-box.width/2,dy=threat.y-box.top-box.height/2;
   const safeX=Math.min(box.width+60,width*.42);
   return (dx/safeX)**2+(dy/(box.height+36))**2>1;
+ }
+ function fleeIfUnsafe(){
+  const threat=pointer||lastThreat;
+  if(!threat||safeToRest())return false;
+  const box=sprite.getBoundingClientRect();
+  return dodge(threat.x-box.left-box.width/2,threat);
  }
  function dodge(pointerOffset,point=null,time=performance.now()){
   if(!movement||legType==='leap')return false;
@@ -486,23 +456,19 @@ function connectPhoton(){
   if(!newCourse&&!mustLeap)return false;
   if(newCourse)nextTurn=time+760;
   escapeDirection=farSide;
-  retreating=true;
   lastThreat=point;
-  patrol='walk';
-  easeIntoRun=false;
-  walkBeforeRest=Math.max(walkBeforeRest,patrolSpeed(patrol)*3);
   nextDodge=time+320;
   const runway=Math.abs(trackEnd(farSide,true)-position)*width/100;
   if(mustLeap&&runway>ahead+sprite.clientWidth*.35){
    const distance=Math.min(runway*.88,Math.max(sprite.clientWidth*2.2,ahead+sprite.clientWidth/2+35));
    const landing=position+farSide*distance/width*100;
-   startLeg(position,'leap',landing,lift);
-  }else startLeg(position,'sprint',undefined,lift);
+   escapeLeg(position,'leap',landing,lift);
+  }else escapeLeg(position,'sprint',undefined,lift);
   return true;
  }
  function checkProximity(point,time,touch=false){
   if(!movement)return false;
-  if(legType==='leap')return true;
+  if(legType==='leap')return false;
   const box=sprite.getBoundingClientRect();
   const dx=point.x-box.left-box.width/2,dy=point.y-box.top-box.height/2;
   const rx=box.width/2+30,ry=box.height/2+18;
@@ -511,11 +477,11 @@ function connectPhoton(){
   if(distance<=1&&(armed||touch||escapeDirection)&&time>=nextDodge){
    if(dodge(dx,point,time))armed=false;
   }else if((legType==='glance-back'||legType==='shake')&&distance<=4&&!safeToRest()){
-   // The pointer returned to the recovery area. Keep moving until there is room to relax.
-   retreating=true;
-   startLeg(currentLocation().position,'walk');
+   dodge(dx,point,time);
   }
-  return Math.abs(dy)<=ry+16;
+  if(start===end||Math.abs(dy)>ry+16)return false;
+  const relativeX=point.x-parade.getBoundingClientRect().left-box.width/2;
+  return relativeX>=Math.min(start,end)*width/100-rx&&relativeX<=Math.max(start,end)*width/100+rx;
  }
  function samplePointer(time){
   pointerFrame=0;
