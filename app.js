@@ -814,7 +814,8 @@ function connectPhoton(){
   nextSwipe=time+1400;
   const box=house.getBoundingClientRect();
   parade.dataset.houseSwipe=point&&point.x<box.left+box.width*doorCenter?'left':'right';
-  swipeClock=house.animate([{},{}],{duration:550});
+  // Keep the marks visible briefly after the paw tucks back inside.
+  swipeClock=house.animate([{},{}],{duration:820});
   swipeClock.onfinish=finishSwipe;
  }
  function moveAtDoor(point,previous){
@@ -907,7 +908,7 @@ function connectPhoton(){
   speech.textContent='😾';
   speech.dataset.mood='angry';
   speech.hidden=false;
-  speechMotion=speech.animate([{opacity:0},{opacity:1,offset:.07},{opacity:1,offset:.82},{opacity:0}],{duration:1900,fill:'both'});
+  speechMotion=speech.animate([{opacity:0},{opacity:1,offset:.045},{opacity:1,offset:.9},{opacity:0}],{duration:2900,fill:'both'});
   speechMotion.onfinish=clearSpeech;
  }
  function restartCalmClock(){

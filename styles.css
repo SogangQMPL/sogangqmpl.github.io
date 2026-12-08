@@ -339,26 +339,33 @@ html:not(.nav-disclosures-ready) #main-nav .nav-item:is(:hover,:focus-within) .n
  border-radius:0 90% 90% 0;background:#f6f0ff;box-shadow:-1px 3px 0 #e2dbf1;
 }
 .photon-swipe-marks{
- position:absolute;left:81%;top:0;width:15%;height:120%;
- transform:rotate(29deg);animation:photon-swipe-traces .54s both;
+ position:absolute;left:66%;top:-39%;width:66%;height:178%;
+ filter:drop-shadow(0 0 .7px #fff3ed);animation:photon-scratch .82s linear both;
 }
 .photon-swipe-marks::before,.photon-swipe-marks::after,.photon-swipe-marks i{
- content:"";position:absolute;inset:0;border-right:1.5px solid #a6e6e5;
- border-radius:0 100% 70% 0;filter:drop-shadow(0 0 .6px #39285c);
+ content:"";position:absolute;top:0;left:26%;width:48%;height:100%;
+ background:#d32f46;
+ clip-path:polygon(100% 0,88% 34%,62% 66%,0 100%,35% 58%,70% 25%);
 }
-.photon-swipe-marks::before{transform:translate(-4px,1px) scaleY(.75)}
-.photon-swipe-marks::after{transform:translate(4px,-1px) scaleY(.8)}
+.photon-swipe-marks::before{left:0;top:8%;height:84%}
+.photon-swipe-marks::after{left:52%;top:4%;height:89%}
 @keyframes photon-swipe-paw{
  0%,100%{opacity:0;transform:translateX(-28%) rotate(-38deg) scaleX(.4)}
- 18%{opacity:1;transform:translateX(-8%) rotate(-29deg) scaleX(.66)}
- 38%{opacity:1;transform:translateX(7%) rotate(-9deg)}
- 55%{opacity:1;transform:translateX(3%) rotate(19deg)}
- 82%{opacity:0;transform:translateX(-12%) rotate(9deg) scaleX(.55)}
+ 23%{opacity:1;transform:translateX(-7%) rotate(-34deg) scaleX(.7)}
+ 34%{opacity:1;transform:translateX(12%) rotate(-16deg)}
+ 49%{opacity:1;transform:translateX(6%) rotate(26deg)}
+ 80%{opacity:0;transform:translateX(-12%) rotate(12deg) scaleX(.55)}
 }
-@keyframes photon-swipe-traces{0%,26%,78%,100%{opacity:0}40%,51%{opacity:1}}
+@keyframes photon-scratch{
+ 0%,19%{opacity:0;clip-path:inset(0 0 100%)}
+ 24%{opacity:1}
+ 33%,70%{opacity:1;clip-path:inset(0)}
+ 100%{opacity:0;clip-path:inset(0)}
+}
 @media(prefers-reduced-motion:reduce){
- .photon-swipe-paw{animation-name:photon-swipe-traces}
+ .photon-swipe-paw,.photon-swipe-marks{animation-name:photon-swipe-fade}
 }
+@keyframes photon-swipe-fade{0%,16%,100%{opacity:0}29%,72%{opacity:1}}
 .photon-track{position:absolute;inset:-128px 0 0;overflow:hidden;pointer-events:none}
 .photon-route{position:absolute;inset:auto var(--photon-width) 0 0;height:var(--photon-height);transform:translateX(4%)}
 /* Offset the sprite sheet's three transparent pixels below the standing pose. */
@@ -770,15 +777,20 @@ html:has(.publication-viewer[open]){overflow:hidden;overscroll-behavior:none}
  .professor-card>img{width:96px;height:120px}
 }
 .photon-speech{
- --speech-fill:#fff8f3;--speech-line:#c9ac99;
- position:absolute;left:var(--door-center);bottom:77%;z-index:1;
- transform:translateX(-50%);box-sizing:border-box;width:31px;padding:3px 0 4px;
- border:1px solid var(--speech-line);border-radius:9px;text-align:center;
- background:var(--speech-fill);color:#633c2d;box-shadow:0 1px 3px #1c2c441a;
- font:17px/1.1 "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;pointer-events:none;user-select:none;
+ --speech-fill:#fff5ee;--speech-line:#b7424c;
+ position:absolute;left:var(--door-center);bottom:83%;z-index:2;
+ transform:translateX(-50%);box-sizing:border-box;width:57px;padding:4px 12px 5px 3px;
+ border:1.5px solid var(--speech-line);border-radius:13px;text-align:center;
+ background:var(--speech-fill);color:#972e3b;box-shadow:0 2px 4px #51243826;
+ font:29px/1 "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;pointer-events:none;user-select:none;
+}
+.photon-speech[data-mood="angry"]::before{
+ content:"💢";position:absolute;top:1px;right:2px;font-size:16px;line-height:1;
 }
 .photon-speech::after{
- content:'';position:absolute;left:calc(50% - 3px);bottom:-4px;width:5px;height:5px;
- border-right:1px solid var(--speech-line);border-bottom:1px solid var(--speech-line);
+ content:'';position:absolute;left:calc(50% - 4px);bottom:-5px;width:7px;height:7px;
+ border-right:1.5px solid var(--speech-line);border-bottom:1.5px solid var(--speech-line);
  background:var(--speech-fill);transform:rotate(45deg);
 }
+.photon-house-eyes:has(~ .photon-speech[data-mood="angry"])::before{clip-path:polygon(0 0,100% 47%,100% 100%,0 100%)}
+.photon-house-eyes:has(~ .photon-speech[data-mood="angry"])::after{clip-path:polygon(0 47%,100% 0,100% 100%,0 100%)}
