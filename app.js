@@ -153,7 +153,7 @@ function connectPhoton(){
  const outdoorLabel=sprite.ariaLabel||'Make Photon run away';
  const art=sprite.querySelector('.photon-art');
  const toy=track.querySelector('.photon-toy');
- const speech=parade.querySelector('.photon-speech');
+ const angerMark=parade.querySelector('.photon-anger');
  const visiting=Math.random()<.5;
  const house=parade.querySelector('.photon-house');
  const houseFloor=house.closest('.photon-house-floor');
@@ -222,7 +222,7 @@ function connectPhoton(){
  let houseVisit=null;
  let perchVisit=null;
  let pointer=null,pointerFrame=0,armed=true,nextDodge=0,lastThreat=null;
- let speechMotion=null,chaseCount=0,lastChaseAt=-Infinity,lastChasePoint=null,movedAway=true;
+ let angerMotion=null,chaseCount=0,lastChaseAt=-Infinity,lastChasePoint=null,movedAway=true;
  let calmClock=null;
  let refuge=null;
  let doorHover=false,mergeDoorPress=false,previousDoorGesture=-Infinity,nextSwipe=0;
@@ -241,7 +241,7 @@ function connectPhoton(){
   const playing=visible&&!document.hidden;
   if(!playing)resetDoorGestures();
   if(calmClock){if(playing)calmClock.play();else calmClock.pause();}
-  if(speechMotion){if(playing)speechMotion.play();else speechMotion.pause();}
+  if(angerMotion){if(playing)angerMotion.play();else angerMotion.pause();}
   parade.toggleAttribute('data-playing',playing);
   for(const animation of [movement,pose,toyMotion,houseDepth,houseMask].filter(Boolean)){
    if(playing&&!refuge?.exit)animation.play();
@@ -896,20 +896,16 @@ function connectPhoton(){
   const box=sprite.getBoundingClientRect();
   return dodge(threat.x-box.left-box.width/2,threat);
  }
- function clearSpeech(){
-  if(!speechMotion)return;
-  speechMotion.onfinish=null;
-  speechMotion.cancel();
-  speechMotion=null;
-  speech.hidden=true;
-  delete speech.dataset.mood;
+ function hideAnger(){
+  angerMotion.onfinish=null;
+  angerMotion.cancel();
+  angerMotion=null;
+  angerMark.hidden=true;
  }
  function showAnger(){
-  speech.textContent='😾';
-  speech.dataset.mood='angry';
-  speech.hidden=false;
-  speechMotion=speech.animate([{opacity:0},{opacity:1,offset:.045},{opacity:1,offset:.9},{opacity:0}],{duration:2900,fill:'both'});
-  speechMotion.onfinish=clearSpeech;
+  angerMark.hidden=false;
+  angerMotion=angerMark.animate([{opacity:0},{opacity:1,offset:.045},{opacity:1,offset:.9},{opacity:0}],{duration:2900,fill:'both'});
+  angerMotion.onfinish=hideAnger;
  }
  function restartCalmClock(){
   if(calmClock){
@@ -918,7 +914,7 @@ function connectPhoton(){
    return;
   }
   // No visual effect; this quiet interval pauses with the mascot when the footer is out of view.
-  calmClock=speech.animate([{},{}],{duration:18000});
+  calmClock=parade.animate([{},{}],{duration:18000});
   calmClock.onfinish=()=>{
    calmClock.cancel();
    calmClock=null;
