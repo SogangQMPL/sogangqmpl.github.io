@@ -776,21 +776,9 @@ html:has(.publication-viewer[open]){overflow:hidden;overscroll-behavior:none}
  .professor-card{grid-template-columns:96px minmax(0,1fr);column-gap:12px}
  .professor-card>img{width:96px;height:120px}
 }
-.photon-speech{
- --speech-fill:#fff5ee;--speech-line:#b7424c;
- position:absolute;left:var(--door-center);bottom:83%;z-index:2;
- transform:translateX(-50%);box-sizing:border-box;width:57px;padding:4px 12px 5px 3px;
- border:1.5px solid var(--speech-line);border-radius:13px;text-align:center;
- background:var(--speech-fill);color:#972e3b;box-shadow:0 2px 4px #51243826;
- font:29px/1 "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;pointer-events:none;user-select:none;
+.photon-anger{
+ position:absolute;left:var(--door-center);bottom:96%;z-index:2;
+ width:clamp(46px,4vw,54px);aspect-ratio:1;transform:translateX(-50%) rotate(-8deg);
+ color:#d52639;pointer-events:none;
 }
-.photon-speech[data-mood="angry"]::before{
- content:"💢";position:absolute;top:1px;right:2px;font-size:16px;line-height:1;
-}
-.photon-speech::after{
- content:'';position:absolute;left:calc(50% - 4px);bottom:-5px;width:7px;height:7px;
- border-right:1.5px solid var(--speech-line);border-bottom:1.5px solid var(--speech-line);
- background:var(--speech-fill);transform:rotate(45deg);
-}
-.photon-house-eyes:has(~ .photon-speech[data-mood="angry"])::before{clip-path:polygon(0 0,100% 47%,100% 100%,0 100%)}
-.photon-house-eyes:has(~ .photon-speech[data-mood="angry"])::after{clip-path:polygon(0 47%,100% 0,100% 100%,0 100%)}
+.photon-anger svg{display:block;width:100%;height:100%}
