@@ -162,7 +162,7 @@ function connectPhoton(){
   template.remove();
   return;
  }
- house.alt="Photon’s soft cat cave with a teal cushion and lilac perch.";
+ house.alt="Photon’s soft cat cave with a teal cushion and violet perch.";
  template.replaceWith(track);
 
  // Sprite-sheet rows are registered to the same baseline in both directions.

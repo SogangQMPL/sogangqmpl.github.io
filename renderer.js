@@ -110,7 +110,7 @@ function footer(data,page,edit) {
  const showMascot=!['people','students','research'].includes(page);
  const mascot=showMascot?`<div class="photon-parade">
     <div class="container photon-house-floor"><div class="photon-cottage">
-     <img class="photon-house" src="assets/mascot/v2/photon-cushion-cave.webp" width="504" height="291" alt="Photon is out. A cushioned cat cave and its lilac perch stand empty." loading="lazy" decoding="async">
+     <img class="photon-house" src="assets/mascot/v2/photon-matched-furniture.webp" width="504" height="291" alt="Photon is out. A cushioned cat cave and its violet perch stand empty." loading="lazy" decoding="async">
      <span class="photon-house-eyes" aria-hidden="true"></span>
      <span class="photon-swipe" aria-hidden="true"><span class="photon-swipe-paw"><i></i></span><span class="photon-swipe-marks"><i></i></span></span>
      <span class="photon-anger" aria-hidden="true" hidden>
