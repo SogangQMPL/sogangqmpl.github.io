@@ -224,10 +224,11 @@ function connectPhoton(){
  }
  const chooseOpening=shuffledChoice(['stretch','groom','observe','nest','perch','toy'],'qmpl-photon-openings');
  let opening;
- const chooseActivity=shuffledChoice(['observe','groom','stretch','nest','relocate']);
  const chooseToy=shuffledChoice(['catch','miss','nudge']);
  const choosePerchRest=shuffledChoice(['sit','loaf','nap','groom','wash']);
- let untilToy=Math.random()<.45?0:1;
+ const activityWeights={observe:5,groom:4,stretch:4,nest:2,relocate:1,perch:3,house:3,toy:3};
+ let lastActivity='';
+ let previousActivity='';
 
  let width=0,houseFloorWidth=0,direction=1,start=4,end=4;
  let movement,pose,toyMotion,houseDepth,houseMask,legType;
@@ -241,8 +242,7 @@ function connectPhoton(){
  let doorHover=false,mergeDoorPress=false,previousDoorGesture=-Infinity,nextSwipe=0;
  let swipeClock=null,afterSwipe=null;
  let escapeDirection=0,nextTurn=0;
- let waitingAtEdge=false,afterWalkHome=null,parkedPointer=null,restsUntilHouse=Math.random()<.6?1:2;
- let lastHomeStop='house';
+ let waitingAtEdge=false,afterWalkHome=null,parkedPointer=null;
  let visible=typeof IntersectionObserver!=='function';
  function watchPointer(){
   if(refuge){releaseRefugeWhenSafe();return;}
@@ -485,7 +485,7 @@ function connectPhoton(){
    if(startInside){
     duration=sleepy?between(2900,4900):between(1700,3400);
     if(!sleepy)parade.dataset.houseGaze=opening==='perch'||opening==='groom'?'right':'left';
-   }else duration=between(32000,66000);
+   }else duration=quietPause(sleepy);
    restAt(visit.door,sleepy?'nap':'loaf',duration,()=>{
     if(sleepy&&behaviorsReady){
      playSegment('wake',visit.door,visit.door,1250,houseGeometry(visit),()=>cross('exit'));
@@ -580,7 +580,7 @@ function connectPhoton(){
    const activity=behaviorsReady?choosePerchRest():'sit';
    function rest(posture){
     const layout=perchLayout(visit);
-    restAt(layout.from,posture,posture==='nap'?between(30000,58000):between(14000,33000),climbDown,{path:layout.path});
+    restAt(layout.from,posture,quietPause(posture==='nap'),climbDown,{path:layout.path});
    }
    if(activity==='groom'||activity==='wash'){
     const layout=perchLayout(visit),cycle=between(1250,1650);
@@ -628,13 +628,20 @@ function connectPhoton(){
   frames.push(frame(0,row,1,rows));
   playSegment(action,position,position,duration,{...options,frames,base},()=>onfinish(position));
  }
+ function quietPause(asleep){
+  const roll=Math.random();
+  if(asleep)return roll<.25?between(18,32)*1000:between(34,80)*1000;
+  if(roll<.22)return between(3,8)*1000;
+  if(roll<.67)return between(11,24)*1000;
+  return between(27,52)*1000;
+ }
  function settle(position,preferred){
   if(outsideRestArea(position)&&Math.abs(yardSpot()-position)*width/100>2){
    walkHome(position,porch=>settle(porch,preferred));
    return;
   }
   const action=preferred||(Math.random()<.56?'loaf':'sit'),asleep=action==='nap';
-  restAt(position,action,asleep?between(52000,95000):between(24000,49000),()=>{
+  restAt(position,action,quietPause(asleep),()=>{
    if(!behaviorsReady){settle(position);return;}
    if(asleep){
     const waking=[['wake',1500],['rub-eyes',1250]];
@@ -700,22 +707,18 @@ function connectPhoton(){
   playSequence(position,stages,settle);
  }
  function beginActivity(position){
-  if(restsUntilHouse===0){
-   restsUntilHouse=Math.random()<.65?1:2;
-   const goToPerch=Math.random()<(lastHomeStop==='house'?.75:.25);
-   lastHomeStop=goToPerch?'perch':'house';
-   if(goToPerch)walkHome(position,porch=>visitPerch(porch,settle));
-   else visitHouse(position,settle);
-   return;
-  }
-  restsUntilHouse--;
-  if(untilToy===0){
-   untilToy=Math.random()<.65?1:2;
-   playToy(position);
-   return;
-  }
-  untilToy--;
-  playYardActivity(position,chooseActivity());
+  const choices=Object.entries(activityWeights).filter(([name])=>name!==lastActivity&&name!==previousActivity);
+  let draw=Math.random()*choices.reduce((total,[,weight])=>total+weight,0);
+  const [name]=choices.find(([,weight])=>(draw-=weight)<0);
+  runActivity(position,name);
+ }
+ function runActivity(position,name){
+  previousActivity=lastActivity;
+  lastActivity=name;
+  if(name==='perch')walkHome(position,porch=>visitPerch(porch,settle));
+  else if(name==='house')walkHome(position,porch=>visitHouse(porch,settle));
+  else if(name==='toy')playToy(position);
+  else playYardActivity(position,name);
  }
  function playYardActivity(position,name){
   if(name==='relocate'){
@@ -731,7 +734,11 @@ function connectPhoton(){
    });
   }else if(name==='nest')playPoses(position,[['knead',1650]],from=>settle(from,'nap'));
   else{
-   const activities={observe:[['listen',1200],['look',1500],['tail-wrap',1300]],groom:[['groom',1200,2],['wash',1300]],stretch:[['stretch',1750]]};
+   const activities={
+    observe:Math.random()<.5?[['listen',1200],['look',1500]]:[['look',1250],['tail-wrap',1300]],
+    groom:Math.random()<.5?[['groom',1200,2],['wash',1300]]:[['wash',1300],['groom',1200]],
+    stretch:[['stretch',between(1500,2100)]],
+   };
    playPoses(position,activities[name],settle);
   }
  }
@@ -751,15 +758,8 @@ function connectPhoton(){
   });
  }
  function startOuting(position){
-  if(opening==='perch'){
-   lastHomeStop='perch';
-   visitPerch(position,settle);
-  }else if(!behaviorsReady){
-   settle(position);
-  }else if(opening==='toy'){
-   untilToy=1;
-   playToy(position);
-  }else playYardActivity(position,opening);
+  if(behaviorsReady||opening==='perch')runActivity(position,opening);
+  else settle(position);
  }
  function waitAtEdge(position){
   waitingAtEdge=true;
