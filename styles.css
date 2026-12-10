@@ -299,7 +299,7 @@ html:not(.nav-disclosures-ready) #main-nav .nav-item:is(:hover,:focus-within) .n
 .photon-house-floor::before{flex-basis:min(42%,calc(var(--photon-width)*2.35));flex-grow:var(--house-position,.5)}
 .photon-house-floor::after{flex-grow:calc(1 - var(--house-position,.5))}
 .photon-cottage{--door-center:30.75%;position:relative;flex:none;height:var(--cottage-height);aspect-ratio:504/291}
-.photon-house{display:block;width:100%;height:100%}
+.photon-house{display:block;width:100%;height:100%;filter:saturate(.72)}
 /* Ground traffic passes behind the furniture. Door and perch visits use their own foreground. */
 .photon-parade:not([data-house-stage]):not([data-perch-stage]):not([data-refuge]) .photon-house{position:relative;z-index:1}
 .photon-house-eyes{display:none;position:absolute;top:47%;left:var(--door-center);width:17%;height:8%;justify-content:space-between;transform:translateX(-50%);pointer-events:none}
