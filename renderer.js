@@ -374,7 +374,9 @@ function studentsPage(data,page,edit) {
   const koreanName=p.nameKo?`<span lang="ko"${edit(path+'/nameKo','text','한글 이름')}>${e(p.nameKo)}</span> `:'';
   const englishName=`<span${edit(path+'/name','text','영문 이름')}>${e(p.name)}</span>`;
   const name=koreanName?`${koreanName}(${englishName})`:englishName;
-  return `<li${edit.item(path,'졸업생')}><strong>${name}</strong> (<span${edit(path+'/degree','text','학위')}>${e(p.degree||'TBD')}</span>, <span${edit(path+'/studyPeriod','text','졸업 연도')}>${e(p.studyPeriod||'TBD')}</span>) - <span${edit(path+'/destination','text','진로')}>${e(p.destination||'TBD')}</span></li>`;
+  const destination=p.destination?.trim();
+  const placement=destination?` - <span${edit(path+'/destination','text','진로')}>${e(destination)}</span>`:'';
+  return `<li${edit.item(path,'졸업생')}><strong>${name}</strong> (<span${edit(path+'/degree','text','학위')}>${e(p.degree||'TBD')}</span>, <span${edit(path+'/studyPeriod','text','졸업 연도')}>${e(p.studyPeriod||'TBD')}</span>)${placement}</li>`;
  }).join('');
  return `<main id="main" tabindex="-1" class="container page-layout interior">${pageIntro('Students','')}${memberNavigation('students')}
   <div${edit.collection('/people','구성원')}>
