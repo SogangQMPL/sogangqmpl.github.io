@@ -360,8 +360,7 @@ function personCard(p,professor=false,edit) {
  const responsive=widths.length?` srcset="${e(widths.map(w=>`${display.base}-${w}.webp ${w}w`).join(', '))}" sizes="${professor?'(max-width: 360px) 96px, (max-width: 600px) 120px, 160px':'(max-width: 600px) 112px, (max-width: 760px) 128px, 120px'}"`:'';
  const biography=professor&&p.description?`<div class="biography"${edit(path+'/description','multiline','경력 · 학력')}>${biographyContent(p.description)}</div>`:'';
  const portrait=image?`<img src="${e(image)}"${responsive} alt="${e(p.name)}" loading="lazy" decoding="async" width="${professor?160:120}" height="${professor?200:150}"${edit(path+'/image','image','구성원 사진')}>`:'';
- const nameHeading=p.role==='Alumni'?'h3':'h2';
- return `<article class="person-card ${professor?'professor-card':'student-card'}"${edit.item(path,professor?'교수':'학생')}>${portrait}<div class="person-info"><${nameHeading} class="person-name"${edit(path+'/name','text','이름')}>${e(p.name)}</${nameHeading}>${professor?`<p${edit(path+'/email','email','이메일')}>${mail(p.email)}</p>`:`<p class="person-role"${edit(path+'/role','text','직위 · 과정')}>${e(p.role)}</p>${p.description?edit.paragraphs(p.description,path+'/description','구성원 소개'):''}${mail(p.email,undefined,edit(path+'/email','email','이메일'))}`}${p.url?external(p.url,'Personal website','person-profile',edit(path+'/url','url','개인 홈페이지 주소')):''}</div>${biography}</article>`;
+ return `<article class="person-card ${professor?'professor-card':'student-card'}"${edit.item(path,professor?'교수':'학생')}>${portrait}<div class="person-info"><h2 class="person-name"${edit(path+'/name','text','이름')}>${e(p.name)}</h2>${professor?`<p${edit(path+'/email','email','이메일')}>${mail(p.email)}</p>`:`<p class="person-role"${edit(path+'/role','text','직위 · 과정')}>${e(p.role)}</p>${p.description?edit.paragraphs(p.description,path+'/description','구성원 소개'):''}${mail(p.email,undefined,edit(path+'/email','email','이메일'))}`}${p.url?external(p.url,'Personal website','person-profile',edit(path+'/url','url','개인 홈페이지 주소')):''}</div>${biography}</article>`;
 }
 function peoplePage(data,page,edit) {
  return `<main id="main" tabindex="-1" class="container page-layout interior">${pageIntro('Professor','')}${memberNavigation('people')}<section class="professors"${edit.collection('/people','교수')}>${data.people.filter(isPI).map(p=>personCard(p,true,edit)).join('')}</section></main>`;
@@ -370,10 +369,19 @@ function studentsPage(data,page,edit) {
  const members=data.people.filter(p=>!isPI(p));
  const alumni=members.filter(p=>p.role==='Alumni');
  const students=members.filter(p=>p.role!=='Alumni');
+ const alumniRows=alumni.map(p=>{
+  const path=edit.path('people',p);
+  return `<tr${edit.item(path,'졸업생')}><th scope="row"${edit(path+'/name','text','이름')}>${e(p.name)}</th>
+   <td${edit(path+'/degree','text','학위')}>${e(p.degree||'TBD')}</td>
+   <td${edit(path+'/studyPeriod','text','재학 기간')}>${e(p.studyPeriod||'TBD')}</td>
+   <td${edit(path+'/destination','text','진로')}>${e(p.destination||'TBD')}</td></tr>`;
+ }).join('');
  return `<main id="main" tabindex="-1" class="container page-layout interior">${pageIntro('Students','')}${memberNavigation('students')}
   <div${edit.collection('/people','구성원')}>
    <section class="students-list" aria-label="Current students">${students.map(p=>personCard(p,false,edit)).join('')}</section>
-   ${alumni.length?`<section class="alumni-section" aria-labelledby="alumni-heading"><h2 id="alumni-heading">Alumni</h2><div class="students-list">${alumni.map(p=>personCard(p,false,edit)).join('')}</div></section>`:''}
+   ${alumni.length?`<section class="alumni-section" aria-labelledby="alumni-heading"><h2 id="alumni-heading">Alumni</h2>
+    <table class="alumni-table" aria-labelledby="alumni-heading"><thead><tr><th scope="col">Name</th><th scope="col">Degree</th><th scope="col">Period</th><th scope="col">After graduation</th></tr></thead><tbody>${alumniRows}</tbody></table>
+   </section>`:''}
   </div></main>`;
 }
 function publicationsPage(data,page,edit) {

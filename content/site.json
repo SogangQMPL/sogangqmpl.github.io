@@ -660,9 +660,16 @@
       "status": "in-preparation",
       "title": "Layer-Selective Interlayer Exciton-Polarons in a 2H-MoS₂ bilayer",
       "titleSegments": [
-        { "text": "Layer-Selective Interlayer Exciton-Polarons in a " },
-        { "text": "2H", "italic": true },
-        { "text": "-MoS₂ bilayer" }
+        {
+          "text": "Layer-Selective Interlayer Exciton-Polarons in a "
+        },
+        {
+          "text": "2H",
+          "italic": true
+        },
+        {
+          "text": "-MoS₂ bilayer"
+        }
       ],
       "authors": "Seongwon Gim, Dianne Lee, Hyunjun Jo, Yongju Jeong, Kenji Watanabe, Takashi Taniguchi, and Hyeonjun Baek*",
       "labAuthors": [
@@ -3747,27 +3754,14 @@
       "id": "person-5",
       "name": "Geonho Lee",
       "role": "Alumni",
-      "description": "삼성전자 산학장학생",
-      "email": "dlrjsgh@sogang.ac.kr",
-      "image": "assets/people/geonho-lee.webp",
+      "description": "",
+      "email": "",
+      "image": "",
       "url": "",
       "source": "https://baahyyjuu.wixsite.com/hyeonjun/students",
-      "imageDisplay": {
-        "source": "assets/people/geonho-lee.webp",
-        "base": "assets/people/display/geonho-lee",
-        "widths": [
-          112,
-          120,
-          128,
-          140,
-          150,
-          160,
-          168,
-          180,
-          192,
-          224
-        ]
-      }
+      "degree": "Master’s",
+      "studyPeriod": "",
+      "destination": "Samsung Electronics"
     },
     {
       "id": "person-7",
@@ -3805,31 +3799,13 @@
       "name": "Hansoo Chae",
       "role": "Alumni",
       "description": "",
-      "email": "hanschae@naver.com",
-      "image": "assets/people/hansoo-chae.webp",
+      "email": "",
+      "image": "",
       "url": "",
       "source": "https://baahyyjuu.wixsite.com/hyeonjun/students",
-      "imageDisplay": {
-        "source": "assets/people/hansoo-chae.webp",
-        "base": "assets/people/display/hansoo-chae",
-        "widths": [
-          112,
-          120,
-          128,
-          140,
-          150,
-          160,
-          168,
-          180,
-          192,
-          224,
-          240,
-          256,
-          336,
-          360,
-          384
-        ]
-      }
+      "degree": "Master’s",
+      "studyPeriod": "",
+      "destination": "TBD"
     },
     {
       "id": "person-6",
