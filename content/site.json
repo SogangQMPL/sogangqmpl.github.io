@@ -3846,8 +3846,13 @@
       "role": "Master’s student",
       "description": "",
       "email": "",
-      "image": "",
-      "url": ""
+      "image": "assets/people/junha-park.webp",
+      "url": "",
+      "imageDisplay": {
+        "source": "assets/people/junha-park.webp",
+        "base": "assets/people/display/junha-park",
+        "widths": [112, 128, 150, 224, 256, 360, 384]
+      }
     }
   ],
   "join": {
