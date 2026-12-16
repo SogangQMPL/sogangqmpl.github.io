@@ -369,18 +369,18 @@ function studentsPage(data,page,edit) {
  const members=data.people.filter(p=>!isPI(p));
  const alumni=members.filter(p=>p.role==='Alumni');
  const students=members.filter(p=>p.role!=='Alumni');
- const alumniRows=alumni.map(p=>{
+ const alumniEntries=alumni.map(p=>{
   const path=edit.path('people',p);
-  return `<tr${edit.item(path,'졸업생')}><th scope="row"${edit(path+'/name','text','이름')}>${e(p.name)}</th>
-   <td${edit(path+'/degree','text','학위')}>${e(p.degree||'TBD')}</td>
-   <td${edit(path+'/studyPeriod','text','재학 기간')}>${e(p.studyPeriod||'TBD')}</td>
-   <td${edit(path+'/destination','text','진로')}>${e(p.destination||'TBD')}</td></tr>`;
+  const koreanName=p.nameKo?`<span lang="ko"${edit(path+'/nameKo','text','한글 이름')}>${e(p.nameKo)}</span> `:'';
+  const englishName=`<span${edit(path+'/name','text','영문 이름')}>${e(p.name)}</span>`;
+  const name=koreanName?`${koreanName}(${englishName})`:englishName;
+  return `<li${edit.item(path,'졸업생')}><strong>${name}</strong> (<span${edit(path+'/degree','text','학위')}>${e(p.degree||'TBD')}</span>, <span${edit(path+'/studyPeriod','text','졸업 연도')}>${e(p.studyPeriod||'TBD')}</span>) - <span${edit(path+'/destination','text','진로')}>${e(p.destination||'TBD')}</span></li>`;
  }).join('');
  return `<main id="main" tabindex="-1" class="container page-layout interior">${pageIntro('Students','')}${memberNavigation('students')}
   <div${edit.collection('/people','구성원')}>
    <section class="students-list" aria-label="Current students">${students.map(p=>personCard(p,false,edit)).join('')}</section>
    ${alumni.length?`<section class="alumni-section" aria-labelledby="alumni-heading"><h2 id="alumni-heading">Alumni</h2>
-    <table class="alumni-table" aria-labelledby="alumni-heading"><thead><tr><th scope="col">Name</th><th scope="col">Degree</th><th scope="col">Period</th><th scope="col">After graduation</th></tr></thead><tbody>${alumniRows}</tbody></table>
+    <ul class="alumni-list" role="list">${alumniEntries}</ul>
    </section>`:''}
   </div></main>`;
 }

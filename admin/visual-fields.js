@@ -613,7 +613,7 @@ export function renderInspector({root, data, selection, onChange, stageImage, on
     } else if (parts[0] === 'people') {
       add('name', '이름'); add('role', '직위 · 과정', 'text', {options: [{value:'Principal Investigator',label:'교수'},{value:'PhD student',label:'박사과정'},{value:'Master’s student',label:'석사과정'},{value:'Undergraduate researcher',label:'학부연구생'},{value:'Postdoctoral researcher',label:'박사후연구원'},{value:'Alumni',label:'졸업생'}]});
       if (value.role === 'Alumni') {
-        add('degree', '학위'); add('studyPeriod', '재학 기간'); add('destination', '진로');
+        add('nameKo', '한글 이름'); add('degree', '학위'); add('studyPeriod', '졸업 연도'); add('destination', '진로');
       } else {
         add('email', '이메일', 'email'); add('description', '소개 · 경력 · 학력', 'multiline'); image('image', '인물 사진'); add('url', '개인 홈페이지 (선택)', 'url');
       }

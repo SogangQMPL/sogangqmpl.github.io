@@ -512,15 +512,8 @@ html:not(.nav-disclosures-ready) #main-nav .nav-item:is(:hover,:focus-within) .n
 .student-card .person-name{font-size:18px}
 .alumni-section{margin-top:48px;padding-top:26px;border-top:1px solid var(--line)}
 .alumni-section>h2{margin:0 0 24px}
-.alumni-table{width:100%;border-collapse:collapse;text-align:left;font-size:15px}
-.alumni-table th,.alumni-table td{padding:12px 16px 12px 0;border-bottom:1px solid var(--line);vertical-align:top}
-.alumni-table th{font-weight:600}
-.alumni-table thead{color:var(--muted)}
-.alumni-table :is(th,td):last-child{padding-right:0}
-@media(max-width:520px){
- .alumni-table{font-size:14px}
- .alumni-table th,.alumni-table td{padding-right:8px}
-}
+.alumni-list{display:grid;gap:10px;margin:0;padding:0;list-style:none;font-size:16px;line-height:1.65}
+.alumni-list strong{font-weight:600}
 .student-card .person-role{font-size:16px;margin-top:4px;margin-bottom:5px}
 .student-card .person-info>p:not(.person-role){font-size:16px;line-height:1.6;margin-top:4px}
 .student-card .person-info>a{font-size:16px;overflow-wrap:anywhere}
