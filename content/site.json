@@ -3746,7 +3746,7 @@
     {
       "id": "person-5",
       "name": "Geonho Lee",
-      "role": "Master’s student",
+      "role": "Alumni",
       "description": "삼성전자 산학장학생",
       "email": "dlrjsgh@sogang.ac.kr",
       "image": "assets/people/geonho-lee.webp",
@@ -3803,7 +3803,7 @@
     {
       "id": "person-8",
       "name": "Hansoo Chae",
-      "role": "Master’s student",
+      "role": "Alumni",
       "description": "",
       "email": "hanschae@naver.com",
       "image": "assets/people/hansoo-chae.webp",
@@ -3861,6 +3861,15 @@
           384
         ]
       }
+    },
+    {
+      "id": "person-junha-park",
+      "name": "Junha Park",
+      "role": "Master’s student",
+      "description": "",
+      "email": "",
+      "image": "",
+      "url": ""
     }
   ],
   "join": {

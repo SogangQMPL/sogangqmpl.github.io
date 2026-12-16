@@ -508,8 +508,10 @@ html:not(.nav-disclosures-ready) #main-nav .nav-item:is(:hover,:focus-within) .n
 .students-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:48px 32px}
 .student-card{display:grid;grid-template-columns:120px minmax(0,1fr);gap:20px;align-items:start;min-width:0}
 .student-card>img{width:120px;height:150px;object-fit:cover;margin:0}
-.student-card .person-info{min-width:0}
-.student-card h2{font-size:18px}
+.student-card .person-info{grid-column:2;min-width:0}
+.student-card .person-name{font-size:18px}
+.alumni-section{margin-top:48px;padding-top:26px;border-top:1px solid var(--line)}
+.alumni-section>h2{margin:0 0 24px}
 .student-card .person-role{font-size:16px;margin-top:4px;margin-bottom:5px}
 .student-card .person-info>p:not(.person-role){font-size:16px;line-height:1.6;margin-top:4px}
 .student-card .person-info>a{font-size:16px;overflow-wrap:anywhere}
@@ -768,7 +770,7 @@ html:has(.publication-viewer[open]){overflow:hidden;overscroll-behavior:none}
  .biography p{line-height:1.75;margin-top:12px}
  .student-card{grid-template-columns:112px minmax(0,1fr);gap:16px}
  .student-card>img{width:112px;height:140px}
- .student-card h2{font-size:19px;line-height:1.45}
+ .student-card .person-name{font-size:19px;line-height:1.45}
  .student-card .person-info>a{font-size:16px;line-height:1.65}
  .under-review>h2{font-size:22px}
  .under-review-entry{padding-block:8px}
