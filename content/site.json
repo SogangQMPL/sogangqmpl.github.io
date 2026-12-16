@@ -3725,12 +3725,12 @@
       "role": "PhD student",
       "description": "",
       "email": "jhjray@naver.com",
-      "image": "assets/people/hyunjun-jo.webp",
+      "image": "assets/people/hyunjun-jo-v2.webp",
       "url": "",
       "source": "https://baahyyjuu.wixsite.com/hyeonjun/students",
       "imageDisplay": {
-        "source": "assets/people/hyunjun-jo.webp",
-        "base": "assets/people/display/hyunjun-jo",
+        "source": "assets/people/hyunjun-jo-v2.webp",
+        "base": "assets/people/display/hyunjun-jo-v2",
         "widths": [
           112,
           120,
